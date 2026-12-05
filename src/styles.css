@@ -329,7 +329,24 @@ form.new-list {
 .list-head .back {
   font-size: 34px;
   color: var(--accent);
-  padding: 0 8px 4px 4px;
+  padding: 0 0 4px;
+}
+/* Apple's minimum comfortable touch target is 44x44pt */
+.list-head button.icon {
+  min-width: 44px;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Installed on iOS, the system blurs a band just below the status bar.
+   Drop the headers clear of it so they stay crisp and easy to tap. */
+@media (display-mode: standalone) {
+  .lists-head,
+  .list-head {
+    margin-top: 12px;
+  }
 }
 .status {
   font-size: 13px;
