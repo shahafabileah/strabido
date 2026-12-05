@@ -1,0 +1,9 @@
+node_modules/
+dist/
+dev-dist/
+*.log
+.firebase/
+# Never commit service account keys or other credentials
+*-service-account*.json
+service-account*.json
+.env*

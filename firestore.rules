@@ -1,0 +1,51 @@
+rules_version = '2';
+
+// Access model:
+// - Every list has `memberEmails` (lowercase). Anyone signed in with a verified email
+//   that appears in that array can read and edit the list and all of its tasks.
+// - Only the list's owner can change who it's shared with, or delete it.
+// - Each user's own profile doc (sidebar order etc.) is private to them.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null
+        && request.auth.token.email != null
+        && request.auth.token.email_verified == true;
+    }
+
+    function myEmail() {
+      return request.auth.token.email;
+    }
+
+    match /users/{uid} {
+      allow read, write: if signedIn() && request.auth.uid == uid;
+    }
+
+    match /lists/{listId} {
+      allow read: if signedIn() && myEmail() in resource.data.memberEmails;
+
+      allow create: if signedIn()
+        && request.resource.data.ownerEmail == myEmail()
+        && myEmail() in request.resource.data.memberEmails;
+
+      // Members may edit list settings (name, etc.). Only the owner may change
+      // membership, and the owner can never be removed or replaced.
+      allow update: if signedIn()
+        && myEmail() in resource.data.memberEmails
+        && request.resource.data.ownerEmail == resource.data.ownerEmail
+        && resource.data.ownerEmail in request.resource.data.memberEmails
+        && (myEmail() == resource.data.ownerEmail
+            || request.resource.data.memberEmails == resource.data.memberEmails);
+
+      allow delete: if signedIn() && myEmail() == resource.data.ownerEmail;
+
+      match /tasks/{taskId} {
+        function isMember() {
+          return myEmail() in get(/databases/$(database)/documents/lists/$(listId)).data.memberEmails;
+        }
+        allow read, write: if signedIn() && isMember();
+      }
+    }
+  }
+}

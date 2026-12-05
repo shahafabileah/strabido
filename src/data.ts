@@ -1,0 +1,249 @@
+import {
+  Timestamp,
+  collection,
+  doc,
+  setDoc,
+  updateDoc,
+  writeBatch,
+  arrayUnion,
+  arrayRemove,
+  getDocs,
+  query,
+  limit,
+} from 'firebase/firestore';
+import { db } from './firebase';
+import type { Recurrence, Task, TodoList } from './types';
+import { freshKeys, keyAtEdge, planMove, sortOrdered } from './logic/order';
+import { nextDueDate, todayISO } from './logic/dates';
+
+// ---------------------------------------------------------------------------
+// Writes apply to the local cache immediately (the UI updates at once), but the
+// returned promise only settles when the server confirms, which never happens
+// while offline. So we never await writes in the UI: `fire` sends them off and
+// reports real failures (e.g. permission denied) to the error listener.
+// ---------------------------------------------------------------------------
+
+type ErrorListener = (message: string) => void;
+let errorListener: ErrorListener = (m) => console.error(m);
+export function onWriteError(fn: ErrorListener) {
+  errorListener = fn;
+}
+export function fire(p: Promise<unknown>) {
+  p.catch((e: unknown) => {
+    console.error(e);
+    errorListener(e instanceof Error ? e.message : String(e));
+  });
+}
+
+export const listsCol = () => collection(db, 'lists');
+export const listDoc = (listId: string) => doc(db, 'lists', listId);
+export const tasksCol = (listId: string) => collection(db, 'lists', listId, 'tasks');
+export const taskDoc = (listId: string, taskId: string) => doc(db, 'lists', listId, 'tasks', taskId);
+export const userDoc = (uid: string) => doc(db, 'users', uid);
+
+export const newId = () => doc(collection(db, '_ids')).id;
+const now = () => Timestamp.now();
+export const normEmail = (e: string) => e.trim().toLowerCase();
+
+// ----- Users -----------------------------------------------------------------
+
+export function ensureUserDoc(uid: string, email: string) {
+  fire(setDoc(userDoc(uid), { email: normEmail(email) }, { merge: true }));
+}
+
+export function setListOrder(uid: string, listOrder: string[]) {
+  fire(setDoc(userDoc(uid), { listOrder }, { merge: true }));
+}
+
+// ----- Lists -----------------------------------------------------------------
+
+export function createList(name: string, ownerEmail: string): string {
+  const id = newId();
+  const email = normEmail(ownerEmail);
+  fire(
+    setDoc(listDoc(id), {
+      name: name.trim() || 'Untitled list',
+      ownerEmail: email,
+      memberEmails: [email],
+      createdAt: now(),
+      addToTop: true,
+      showCreated: false,
+    }),
+  );
+  return id;
+}
+
+export function updateList(listId: string, patch: Partial<Pick<TodoList, 'name' | 'addToTop' | 'showCreated'>>) {
+  fire(updateDoc(listDoc(listId), patch));
+}
+
+export function addMember(listId: string, email: string) {
+  fire(updateDoc(listDoc(listId), { memberEmails: arrayUnion(normEmail(email)) }));
+}
+
+export function removeMember(listId: string, email: string) {
+  fire(updateDoc(listDoc(listId), { memberEmails: arrayRemove(normEmail(email)) }));
+}
+
+/** Deletes every task (in chunks), then the list itself. Needs a connection. */
+export async function deleteList(listId: string) {
+  for (;;) {
+    const snap = await getDocs(query(tasksCol(listId), limit(400)));
+    if (snap.empty) break;
+    const batch = writeBatch(db);
+    snap.docs.forEach((d) => batch.delete(d.ref));
+    await batch.commit();
+  }
+  const batch = writeBatch(db);
+  batch.delete(listDoc(listId));
+  await batch.commit();
+}
+
+// ----- Tasks -----------------------------------------------------------------
+
+/** Re-key all active tasks in their current order (repairs broken keys). */
+function rebalance(listId: string, sortedActive: Task[]): string[] {
+  const keys = freshKeys(sortedActive.length + 1);
+  const batch = writeBatch(db);
+  sortedActive.forEach((t, i) => batch.update(taskDoc(listId, t.id), { sortKey: keys[i + 1] }));
+  fire(batch.commit());
+  return keys;
+}
+
+export function addTask(listId: string, title: string, createdBy: string, activeTasks: Task[], top: boolean) {
+  const sorted = sortOrdered(activeTasks);
+  let sortKey = keyAtEdge(sorted, top);
+  if (sortKey === null) {
+    const keys = rebalance(listId, sorted);
+    sortKey = top ? keys[0] : keyAtEdge(sorted.map((t, i) => ({ ...t, sortKey: keys[i + 1] })), false)!;
+  }
+  const t = now();
+  const id = newId();
+  fire(
+    setDoc(taskDoc(listId, id), {
+      title: title.trim(),
+      notes: null,
+      createdAt: t,
+      createdBy: normEmail(createdBy),
+      updatedAt: t,
+      sortKey,
+      completed: false,
+      completedAt: null,
+      dueDate: null,
+      recurrence: null,
+      seriesId: null,
+      nextTaskId: null,
+    } satisfies Omit<Task, 'id'>),
+  );
+}
+
+export type TaskPatch = Partial<Pick<Task, 'title' | 'notes' | 'dueDate' | 'recurrence' | 'seriesId'>>;
+
+export function updateTask(listId: string, taskId: string, patch: TaskPatch) {
+  fire(updateDoc(taskDoc(listId, taskId), { ...patch, updatedAt: now() }));
+}
+
+export function setRecurrence(listId: string, task: Task, rec: Recurrence | null) {
+  const patch: TaskPatch = { recurrence: rec };
+  if (rec) {
+    if (!task.dueDate) patch.dueDate = todayISO();
+    if (!task.seriesId) patch.seriesId = newId();
+    if (rec.freq === 'monthly' || rec.freq === 'yearly') {
+      const due = patch.dueDate ?? task.dueDate!;
+      rec.anchorDay = Number(due.slice(8, 10));
+    } else {
+      delete rec.anchorDay;
+    }
+  }
+  updateTask(listId, task.id, patch);
+}
+
+/** Change the due date, keeping a monthly/yearly series anchored to the new day. */
+export function setDueDate(listId: string, task: Task, due: string | null) {
+  const patch: TaskPatch = { dueDate: due };
+  if (task.recurrence) {
+    if (!due) {
+      patch.recurrence = null; // a repeating task needs a due date to repeat from
+    } else if (task.recurrence.freq === 'monthly' || task.recurrence.freq === 'yearly') {
+      patch.recurrence = { ...task.recurrence, anchorDay: Number(due.slice(8, 10)) };
+    }
+  }
+  updateTask(listId, task.id, patch);
+}
+
+export function deleteTask(listId: string, taskId: string) {
+  const batch = writeBatch(db);
+  batch.delete(taskDoc(listId, taskId));
+  fire(batch.commit());
+}
+
+export function moveTask(listId: string, sortedActive: Task[], from: number, to: number) {
+  const plan = planMove(sortedActive, from, to);
+  if (!plan) return;
+  const t = now();
+  if (plan.kind === 'single') {
+    fire(updateDoc(taskDoc(listId, plan.id), { sortKey: plan.sortKey, updatedAt: t }));
+  } else {
+    const batch = writeBatch(db);
+    plan.keys.forEach((k) => batch.update(taskDoc(listId, k.id), { sortKey: k.sortKey }));
+    fire(batch.commit());
+  }
+}
+
+/**
+ * Check off a task. For a repeating task, this also creates the next occurrence in
+ * the same spot in the list, and remembers its id so undo can remove it cleanly.
+ */
+export function completeTask(listId: string, task: Task) {
+  const t = now();
+  const batch = writeBatch(db);
+  let nextTaskId: string | null = null;
+
+  if (task.recurrence) {
+    nextTaskId = newId();
+    const base = task.dueDate ?? todayISO();
+    batch.set(taskDoc(listId, nextTaskId), {
+      title: task.title,
+      notes: task.notes,
+      createdAt: t,
+      createdBy: task.createdBy,
+      updatedAt: t,
+      sortKey: task.sortKey, // takes over the completed task's slot
+      completed: false,
+      completedAt: null,
+      dueDate: nextDueDate(base, task.recurrence),
+      recurrence: task.recurrence,
+      seriesId: task.seriesId ?? task.id,
+      nextTaskId: null,
+    } satisfies Omit<Task, 'id'>);
+  }
+
+  batch.update(taskDoc(listId, task.id), {
+    completed: true,
+    completedAt: t,
+    nextTaskId,
+    updatedAt: t,
+  });
+  fire(batch.commit());
+}
+
+/** Whether a spawned occurrence is still exactly as it was created. */
+export function isUntouched(task: Task): boolean {
+  return task.updatedAt.toMillis() === task.createdAt.toMillis();
+}
+
+/**
+ * Un-check a task. If it had spawned a next occurrence, that occurrence is removed
+ * too (when `removeNext` is true), so you don't end up with two months of rent.
+ */
+export function uncompleteTask(listId: string, task: Task, removeNextId: string | null) {
+  const batch = writeBatch(db);
+  if (removeNextId) batch.delete(taskDoc(listId, removeNextId));
+  batch.update(taskDoc(listId, task.id), {
+    completed: false,
+    completedAt: null,
+    nextTaskId: null,
+    updatedAt: now(),
+  });
+  fire(batch.commit());
+}

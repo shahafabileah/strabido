@@ -1,0 +1,607 @@
+:root {
+  --bg: #f6f7f9;
+  --panel: #ffffff;
+  --sidebar: #eef0f4;
+  --text: #1d2330;
+  --muted: #6b7280;
+  --line: #e3e6eb;
+  --accent: #2f6fed;
+  --accent-soft: #e6eefe;
+  --danger: #d93025;
+  --today: #2f6fed;
+  --overdue: #d93025;
+  --future: #6b7280;
+  --radius: 10px;
+  --shadow: 0 10px 30px rgba(0, 0, 0, 0.18);
+  color-scheme: light dark;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  -webkit-text-size-adjust: 100%;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #15171c;
+    --panel: #1d2027;
+    --sidebar: #191b21;
+    --text: #e8eaee;
+    --muted: #9aa1ad;
+    --line: #2c3039;
+    --accent: #6b9bff;
+    --accent-soft: #23304d;
+    --danger: #ff6b5e;
+    --today: #6b9bff;
+    --overdue: #ff6b5e;
+    --future: #9aa1ad;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  background: var(--bg);
+  color: var(--text);
+  overscroll-behavior: none;
+}
+
+#app {
+  height: 100%;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+/* 16px+ inputs stop iOS from zooming in on focus */
+input,
+select,
+textarea {
+  font-size: 16px;
+}
+
+button {
+  cursor: pointer;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  border-radius: 8px;
+  padding: 10px 14px;
+  -webkit-tap-highlight-color: transparent;
+}
+button:disabled {
+  opacity: 0.6;
+}
+button.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+button.small {
+  padding: 6px 10px;
+  font-size: 14px;
+}
+button.link {
+  border: none;
+  background: none;
+  color: var(--accent);
+  padding: 8px 0;
+}
+button.danger {
+  border-color: transparent;
+  background: none;
+  color: var(--danger);
+  padding: 12px 0;
+  margin-top: 8px;
+}
+button.icon {
+  border: none;
+  background: none;
+  font-size: 26px;
+  line-height: 1;
+  padding: 4px 10px;
+  color: var(--muted);
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.splash {
+  height: 100%;
+  background: var(--bg);
+}
+
+/* ---------- Auth ---------- */
+.auth {
+  min-height: 100%;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+}
+.auth-card {
+  width: 100%;
+  max-width: 360px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  background: var(--panel);
+  padding: 28px 24px;
+  border-radius: 16px;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.06);
+}
+.auth-card h1 {
+  margin: 0 0 8px;
+  font-size: 24px;
+  text-align: center;
+}
+.auth-logo {
+  width: 56px;
+  height: 56px;
+  align-self: center;
+}
+.auth-card input {
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg);
+}
+.msg {
+  margin: 4px 0;
+  font-size: 14px;
+  color: var(--muted);
+}
+.msg.error {
+  color: var(--danger);
+}
+
+/* ---------- Layout ---------- */
+.app {
+  height: 100%;
+  display: grid;
+  grid-template-columns: 1fr;
+}
+.lists-pane,
+.main {
+  min-height: 0;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  padding-top: env(safe-area-inset-top);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+.lists-pane {
+  background: var(--sidebar);
+}
+.main {
+  background: var(--bg);
+}
+
+/* Phones: one pane at a time */
+.app[data-view='list'] .lists-pane {
+  display: none;
+}
+.app[data-view='lists'] .main {
+  display: none;
+}
+
+@media (min-width: 760px) {
+  .app {
+    grid-template-columns: 280px 1fr;
+  }
+  .app[data-view] .lists-pane,
+  .app[data-view] .main {
+    display: flex;
+  }
+  .lists-pane {
+    border-right: 1px solid var(--line);
+  }
+  button.back {
+    display: none;
+  }
+}
+
+.scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: 0 12px 24px;
+}
+
+.placeholder {
+  margin: auto;
+  color: var(--muted);
+}
+.empty {
+  color: var(--muted);
+  text-align: center;
+  padding: 16px;
+}
+
+/* ---------- Lists pane ---------- */
+.lists-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 16px 10px;
+}
+.lists-head h1 {
+  font-size: 20px;
+  margin: 0;
+  flex: 1;
+}
+.logo {
+  width: 28px;
+  height: 28px;
+}
+ul.lists {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+ul.lists li {
+  display: flex;
+  align-items: center;
+  border-radius: 8px;
+}
+ul.lists li.current {
+  background: var(--accent-soft);
+}
+.list-link {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border: none;
+  background: none;
+  text-align: left;
+  padding: 13px 10px;
+  font-size: 17px;
+}
+.list-name {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.shared-badge {
+  font-size: 13px;
+  opacity: 0.7;
+}
+
+/* ---------- Add box ---------- */
+form.add {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 4px 12px 10px;
+  padding: 0 12px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+form.add .plus {
+  color: var(--accent);
+  font-size: 22px;
+  line-height: 1;
+}
+form.add input {
+  flex: 1;
+  border: none;
+  outline: none;
+  background: none;
+  padding: 13px 0;
+}
+form.new-list {
+  margin-bottom: 12px;
+}
+
+/* ---------- List view ---------- */
+.list-view {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+.list-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 10px 6px 8px;
+}
+.list-head h1 {
+  flex: 1;
+  min-width: 0;
+  margin: 0 0 0 6px;
+  font-size: 22px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.list-head .back {
+  font-size: 34px;
+  color: var(--accent);
+  padding: 0 8px 4px 4px;
+}
+.status {
+  font-size: 13px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+ul.tasks {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.task {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  background: var(--panel);
+  border-radius: var(--radius);
+  padding: 2px 2px 2px 4px;
+  min-height: 50px;
+  box-shadow: 0 1px 0 var(--line);
+}
+.check {
+  border: none;
+  background: none;
+  padding: 10px 8px;
+  flex: none;
+}
+.check svg {
+  width: 24px;
+  height: 24px;
+  display: block;
+}
+.check circle {
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 1.6;
+}
+.check path {
+  fill: none;
+  stroke: transparent;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.check.checked circle {
+  fill: var(--accent);
+  stroke: var(--accent);
+}
+.check.checked path {
+  stroke: #fff;
+}
+.task-body {
+  flex: 1;
+  min-width: 0;
+  padding: 10px 4px;
+  cursor: pointer;
+}
+.task-title {
+  font-size: 16px;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+.task.is-done .task-title {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+.task-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin-top: 3px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.due-future {
+  color: var(--future);
+}
+.due-today {
+  color: var(--today);
+  font-weight: 600;
+}
+.due-overdue {
+  color: var(--overdue);
+  font-weight: 600;
+}
+
+.drag-handle {
+  flex: none;
+  padding: 12px 10px;
+  color: var(--muted);
+  cursor: grab;
+  touch-action: none;
+  opacity: 0.55;
+}
+.drag-handle svg {
+  width: 18px;
+  height: 18px;
+  display: block;
+  fill: currentColor;
+}
+.drag-ghost {
+  opacity: 0.35;
+}
+.sortable-fallback {
+  box-shadow: var(--shadow);
+  opacity: 0.95 !important;
+}
+
+.completed-section {
+  margin-top: 14px;
+}
+ul.tasks.done .task {
+  background: transparent;
+  box-shadow: none;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+}
+
+/* ---------- Sheets ---------- */
+.sheet-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.35);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  z-index: 20;
+}
+.sheet {
+  width: 100%;
+  max-width: 560px;
+  max-height: 92%;
+  display: flex;
+  flex-direction: column;
+  background: var(--panel);
+  border-radius: 16px 16px 0 0;
+  padding-bottom: env(safe-area-inset-bottom);
+  box-shadow: var(--shadow);
+}
+@media (min-width: 760px) {
+  .sheet-backdrop {
+    align-items: center;
+  }
+  .sheet {
+    border-radius: 16px;
+  }
+}
+.sheet-head {
+  display: flex;
+  align-items: center;
+  padding: 14px 16px 6px;
+}
+.sheet-head h2 {
+  flex: 1;
+  margin: 0;
+  font-size: 17px;
+}
+.sheet-body {
+  overflow-y: auto;
+  padding: 6px 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.sheet-body h3 {
+  margin: 10px 0 0;
+  font-size: 15px;
+}
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.field > span {
+  font-size: 13px;
+  color: var(--muted);
+}
+.field input,
+.field select,
+.field textarea,
+.field-row > input {
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg);
+  width: 100%;
+}
+.field textarea {
+  resize: none;
+  min-height: 80px;
+  line-height: 1.4;
+}
+.field-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+.grow {
+  flex: 1;
+  min-width: 0;
+}
+.field.interval {
+  width: 80px;
+}
+.check-field {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 15px;
+}
+.check-field input {
+  width: 20px;
+  height: 20px;
+}
+.hint {
+  margin: -4px 0 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+.facts {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 12px;
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+.facts dd {
+  margin: 0;
+}
+ul.members {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+ul.members li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+
+/* ---------- Toasts ---------- */
+.toast,
+.update-banner {
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: calc(16px + env(safe-area-inset-bottom));
+  max-width: calc(100% - 24px);
+  background: var(--text);
+  color: var(--bg);
+  border-radius: 12px;
+  padding: 10px 14px;
+  font-size: 14px;
+  box-shadow: var(--shadow);
+  z-index: 30;
+}
+.update-banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.update-banner button:not(.primary) {
+  background: transparent;
+  color: var(--bg);
+  border-color: transparent;
+}
