@@ -30,13 +30,15 @@ export function UpdateBanner() {
   if (!needRefresh) return null;
   return (
     <div class="update-banner">
-      <span>A new version of Strabido is ready.</span>
-      <button class="primary small" onClick={applyUpdate}>
-        Reload
-      </button>
-      <button class="small" onClick={() => setNeedRefresh(false)}>
-        Later
-      </button>
+      <span>New version available</span>
+      <div class="actions">
+        <button class="small" onClick={() => setNeedRefresh(false)}>
+          Later
+        </button>
+        <button class="primary small" onClick={applyUpdate}>
+          Reload
+        </button>
+      </div>
     </div>
   );
 }

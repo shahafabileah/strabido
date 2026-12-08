@@ -590,10 +590,13 @@ ul.members li {
 .toast,
 .update-banner {
   position: fixed;
-  left: 50%;
-  transform: translateX(-50%);
+  /* Pin both edges and center with auto margins. (left: 50% + translate would only
+     give the box half the screen to lay out in, squashing it on phones.) */
+  left: 12px;
+  right: 12px;
+  margin: 0 auto;
+  width: fit-content;
   bottom: calc(16px + env(safe-area-inset-bottom));
-  max-width: calc(100% - 24px);
   background: var(--text);
   color: var(--bg);
   border-radius: 12px;
@@ -603,9 +606,22 @@ ul.members li {
   z-index: 30;
 }
 .update-banner {
+  /* Nearly edge to edge on phones; a compact bar on wide screens. */
+  width: auto;
+  max-width: 440px;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
+  gap: 6px 12px;
+}
+.update-banner span {
+  flex: 1 1 auto;
+}
+/* If the message and buttons don't fit on one line, the buttons drop below, right-aligned. */
+.update-banner .actions {
+  display: flex;
+  gap: 4px;
+  margin-left: auto;
 }
 .update-banner button:not(.primary) {
   background: transparent;
