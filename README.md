@@ -29,7 +29,7 @@ Live at **https://strabido.web.app**
 ### Data model
 ```
 users/{uid}                 { email, listOrder: [listId…] }
-lists/{listId}              { name, ownerEmail, memberEmails[], createdAt, addToTop, showCreated }
+lists/{listId}              { name, ownerEmail, memberEmails[], createdAt }
 lists/{listId}/tasks/{id}   { title, notes, createdAt, createdBy, updatedAt, sortKey,
                               completed, completedAt, dueDate "YYYY-MM-DD", recurrence,
                               seriesId, nextTaskId, importedFrom? }

@@ -66,14 +66,12 @@ export function createList(name: string, ownerEmail: string): string {
       ownerEmail: email,
       memberEmails: [email],
       createdAt: now(),
-      addToTop: true,
-      showCreated: false,
     }),
   );
   return id;
 }
 
-export function updateList(listId: string, patch: Partial<Pick<TodoList, 'name' | 'addToTop' | 'showCreated'>>) {
+export function updateList(listId: string, patch: Partial<Pick<TodoList, 'name'>>) {
   fire(updateDoc(listDoc(listId), patch));
 }
 
@@ -110,13 +108,10 @@ function rebalance(listId: string, sortedActive: Task[]): string[] {
   return keys;
 }
 
-export function addTask(listId: string, title: string, createdBy: string, activeTasks: Task[], top: boolean) {
+/** New tasks always go at the top, like Microsoft To Do. */
+export function addTask(listId: string, title: string, createdBy: string, activeTasks: Task[]) {
   const sorted = sortOrdered(activeTasks);
-  let sortKey = keyAtEdge(sorted, top);
-  if (sortKey === null) {
-    const keys = rebalance(listId, sorted);
-    sortKey = top ? keys[0] : keyAtEdge(sorted.map((t, i) => ({ ...t, sortKey: keys[i + 1] })), false)!;
-  }
+  const sortKey = keyAtEdge(sorted, true) ?? rebalance(listId, sorted)[0];
   const t = now();
   const id = newId();
   fire(

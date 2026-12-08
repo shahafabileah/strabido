@@ -555,16 +555,6 @@ ul.tasks.done .task {
 .field.interval {
   width: 80px;
 }
-.check-field {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font-size: 15px;
-}
-.check-field input {
-  width: 20px;
-  height: 20px;
-}
 .hint {
   margin: -4px 0 0;
   font-size: 13px;

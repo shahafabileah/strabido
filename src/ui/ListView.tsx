@@ -36,7 +36,7 @@ export function ListView({ list, email, today, online, onBack }: Props) {
     e.preventDefault();
     const title = draft.trim();
     if (!title) return;
-    addTask(list.id, title, email, active.tasks, list.addToTop !== false);
+    addTask(list.id, title, email, active.tasks);
     setDraft('');
   };
 
@@ -65,7 +65,6 @@ export function ListView({ list, email, today, online, onBack }: Props) {
     (openId && (active.tasks.find((t) => t.id === openId) ?? completed.tasks.find((t) => t.id === openId))) || null;
 
   const shared = list.memberEmails.length > 1;
-  const showCreated = !!list.showCreated;
 
   return (
     <section class="list-view">
@@ -101,7 +100,6 @@ export function ListView({ list, email, today, online, onBack }: Props) {
               key={t.id}
               task={t}
               today={today}
-              showCreated={showCreated}
               draggable
               onToggle={toggle}
               onOpen={(x) => setOpenId(x.id)}
@@ -127,7 +125,6 @@ export function ListView({ list, email, today, online, onBack }: Props) {
                     key={t.id}
                     task={t}
                     today={today}
-                    showCreated={showCreated}
                     draggable={false}
                     onToggle={toggle}
                     onOpen={(x) => setOpenId(x.id)}

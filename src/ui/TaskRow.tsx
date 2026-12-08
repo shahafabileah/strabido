@@ -5,13 +5,12 @@ import { describeRecurrence, dueStatus, formatDue, formatShortDate } from '../lo
 interface Props {
   task: Task;
   today: string;
-  showCreated: boolean;
   draggable: boolean;
   onToggle: (task: Task) => void;
   onOpen: (task: Task) => void;
 }
 
-export function TaskRow({ task, today, showCreated, draggable, onToggle, onOpen }: Props) {
+export function TaskRow({ task, today, draggable, onToggle, onOpen }: Props) {
   // Brief checked state before an active task leaves the list, so the tap feels acknowledged.
   const [checking, setChecking] = useState(false);
   const checked = task.completed || checking;
@@ -48,9 +47,6 @@ export function TaskRow({ task, today, showCreated, draggable, onToggle, onOpen 
     );
   }
   if (task.notes) meta.push(<span key="notes" title="Has notes">☰ Note</span>);
-  if (showCreated && task.createdAt) {
-    meta.push(<span key="created">Added {formatShortDate(task.createdAt.toDate())}</span>);
-  }
 
   return (
     <li class={`task${checked ? ' is-done' : ''}`} data-id={task.id}>
