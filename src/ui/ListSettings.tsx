@@ -64,23 +64,6 @@ export function ListSettings({ list, email, onClose, onDeleted }: Props) {
         <input value={name} onInput={(e) => setName(e.currentTarget.value)} onBlur={saveName} />
       </label>
 
-      <label class="check-field">
-        <input
-          type="checkbox"
-          checked={list.addToTop !== false}
-          onChange={(e) => updateList(list.id, { addToTop: e.currentTarget.checked })}
-        />
-        Add new tasks at the top (otherwise at the bottom)
-      </label>
-      <label class="check-field">
-        <input
-          type="checkbox"
-          checked={!!list.showCreated}
-          onChange={(e) => updateList(list.id, { showCreated: e.currentTarget.checked })}
-        />
-        Show the date each task was added
-      </label>
-
       <h3>Shared with</h3>
       <ul class="members">
         {list.memberEmails.map((m) => (

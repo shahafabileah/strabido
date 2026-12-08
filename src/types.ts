@@ -19,10 +19,6 @@ export interface TodoList {
   ownerEmail: string;
   memberEmails: string[];
   createdAt: Timestamp;
-  /** Where new tasks go. Defaults to the top, like Microsoft To Do. */
-  addToTop?: boolean;
-  /** Show each task's creation date in the list (handy for journal-style lists). */
-  showCreated?: boolean;
 }
 
 export interface Task {
