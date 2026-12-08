@@ -3,6 +3,7 @@ import { signOut } from 'firebase/auth';
 import { auth } from '../firebase';
 import { useAuthUser, useLists, useOnline, useProfile, useToday } from '../hooks';
 import { ensureUserDoc, onWriteError, setListOrder } from '../data';
+import { bootUser, startSnapshot } from '../snapshot';
 import { todayISO } from '../logic/dates';
 import type { TodoList } from '../types';
 import { SignIn, VerifyEmail } from './Auth';
@@ -30,13 +31,20 @@ export function App() {
 function Root() {
   const { user, ready, refresh } = useAuthUser();
 
-  if (!ready) return <div class="splash" />;
+  if (!ready) {
+    // Firebase is still checking the login (see src/snapshot.ts). If someone was signed
+    // in last time, show their last screen now instead of waiting. When the check
+    // confirms it's them, this same <Main> just carries on with live data.
+    const last = bootUser();
+    return last ? <Main key={last.uid} uid={last.uid} email={last.email} /> : <div class="splash" />;
+  }
   if (!user) return <SignIn />;
   if (!user.emailVerified) return <VerifyEmail user={user} onVerified={refresh} />;
-  return <Main uid={user.uid} email={user.email!} />;
+  return <Main key={user.uid} uid={user.uid} email={user.email!} />;
 }
 
 function Main({ uid, email }: { uid: string; email: string }) {
+  useState(() => startSnapshot(uid, email)); // once, before any child saves to it
   const online = useOnline();
   useToday(); // re-render when the date changes
   const today = todayISO();
