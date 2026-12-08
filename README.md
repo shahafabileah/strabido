@@ -9,8 +9,10 @@ Live at **https://strabido.web.app**
 - Lists, private or shared by email. Anyone a list is shared with can view and edit it.
 - Drag-to-reorder tasks and lists (the ⋮⋮ handle).
 - Notes, due dates (gray = future, blue = today, red = overdue).
+- Subtasks: a checklist inside a task. Check them off, edit them, drag to reorder.
+  The task row shows progress ("2 of 5").
 - Repeating tasks (daily, weekdays, weekly, monthly, yearly, every N). Checking one off
-  creates the next; un-checking removes it again.
+  creates the next (with its subtasks unchecked); un-checking removes it again.
 - Completed tasks load only on demand, 50 at a time, so huge histories stay fast.
 - Opens instantly from the local cache and works offline. Edits sync when you're back online.
 - Per-list options: add new tasks at top/bottom, show each task's "added" date.
@@ -45,7 +47,8 @@ users/{uid}                 { email, listOrder: [listId…] }
 lists/{listId}              { name, ownerEmail, memberEmails[], createdAt }
 lists/{listId}/tasks/{id}   { title, notes, createdAt, createdBy, updatedAt, sortKey,
                               completed, completedAt, dueDate "YYYY-MM-DD", recurrence,
-                              seriesId, nextTaskId, importedFrom? }
+                              seriesId, nextTaskId, subtasks?: [{ id, text, done }],
+                              importedFrom? }
 ```
 
 ## Accounts
