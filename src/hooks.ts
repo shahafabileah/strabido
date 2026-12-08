@@ -4,6 +4,16 @@ import { onSnapshot, query, where, orderBy, limit } from 'firebase/firestore';
 import { auth } from './firebase';
 import { listsCol, tasksCol, userDoc, normEmail } from './data';
 import type { Task, TodoList, UserProfile } from './types';
+import {
+  bootLists,
+  bootProfile,
+  bootTasks,
+  clearSnapshot,
+  saveLists,
+  saveProfile,
+  saveTasks,
+  snapshotUid,
+} from './snapshot';
 
 export function useAuthUser(): { user: User | null; ready: boolean; refresh: () => void } {
   const [user, setUser] = useState<User | null>(auth.currentUser);
@@ -12,6 +22,9 @@ export function useAuthUser(): { user: User | null; ready: boolean; refresh: () 
   useEffect(
     () =>
       onAuthStateChanged(auth, (u) => {
+        // The startup snapshot belongs to whoever was signed in last; drop it if that's
+        // not who's signed in now (including sign-out).
+        if (snapshotUid() && snapshotUid() !== u?.uid) clearSnapshot();
         setUser(u);
         setReady(true);
       }),
@@ -37,12 +50,16 @@ export function useOnline(): boolean {
 }
 
 export function useProfile(uid: string | null): UserProfile | null {
-  const [profile, setProfile] = useState<UserProfile | null>(null);
+  const [profile, setProfile] = useState<UserProfile | null>(bootProfile);
   useEffect(() => {
     if (!uid) return;
     return onSnapshot(
       userDoc(uid),
-      (s) => setProfile((s.data() as UserProfile) ?? null),
+      (s) => {
+        const p = (s.data() as UserProfile) ?? null;
+        saveProfile(p);
+        setProfile(p);
+      },
       (e) => console.error('profile', e),
     );
   }, [uid]);
@@ -50,13 +67,20 @@ export function useProfile(uid: string | null): UserProfile | null {
 }
 
 export function useLists(email: string | null): { lists: TodoList[]; loaded: boolean } {
-  const [state, setState] = useState<{ lists: TodoList[]; loaded: boolean }>({ lists: [], loaded: false });
+  const [state, setState] = useState<{ lists: TodoList[]; loaded: boolean }>(() => {
+    const saved = bootLists();
+    return saved ? { lists: saved, loaded: true } : { lists: [], loaded: false };
+  });
   useEffect(() => {
     if (!email) return;
     const q = query(listsCol(), where('memberEmails', 'array-contains', normEmail(email)));
     return onSnapshot(
       q,
-      (s) => setState({ lists: s.docs.map((d) => ({ id: d.id, ...d.data() }) as TodoList), loaded: true }),
+      (s) => {
+        const lists = s.docs.map((d) => ({ id: d.id, ...d.data() }) as TodoList);
+        saveLists(lists);
+        setState({ lists, loaded: true });
+      },
       (e) => console.error('lists', e),
     );
   }, [email]);
@@ -70,21 +94,26 @@ export interface ActiveTasksState {
   pending: boolean;
 }
 
+/** Until live data arrives, start from the startup snapshot if it has this list. */
+function initialTasks(listId: string | null): ActiveTasksState {
+  const saved = listId ? bootTasks(listId) : null;
+  return saved ? { tasks: saved, loaded: true, pending: false } : { tasks: [], loaded: false, pending: false };
+}
+
 export function useActiveTasks(listId: string | null): ActiveTasksState {
-  const [state, setState] = useState<ActiveTasksState>({ tasks: [], loaded: false, pending: false });
+  const [state, setState] = useState<ActiveTasksState>(() => initialTasks(listId));
   useEffect(() => {
-    setState({ tasks: [], loaded: false, pending: false });
+    setState(initialTasks(listId));
     if (!listId) return;
     const q = query(tasksCol(listId), where('completed', '==', false));
     return onSnapshot(
       q,
       { includeMetadataChanges: true },
-      (s) =>
-        setState({
-          tasks: s.docs.map((d) => ({ id: d.id, ...d.data() }) as Task),
-          loaded: true,
-          pending: s.metadata.hasPendingWrites,
-        }),
+      (s) => {
+        const tasks = s.docs.map((d) => ({ id: d.id, ...d.data() }) as Task);
+        saveTasks(listId, tasks);
+        setState({ tasks, loaded: true, pending: s.metadata.hasPendingWrites });
+      },
       (e) => console.error('active tasks', e),
     );
   }, [listId]);
