@@ -543,6 +543,66 @@ ul.tasks.done .task {
   min-height: 80px;
   line-height: 1.4;
 }
+ul.subtasks {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.subtask {
+  display: flex;
+  align-items: center;
+  background: var(--panel);
+  border-bottom: 1px solid var(--line);
+}
+.subtask .check {
+  padding: 8px 6px 8px 0;
+}
+.subtask .check svg {
+  width: 20px;
+  height: 20px;
+}
+.field .subtask-text {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  background: none;
+  padding: 10px 4px;
+}
+.subtask.is-done .subtask-text {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+.subtask-remove {
+  flex: none;
+  border: none;
+  background: none;
+  color: var(--muted);
+  font-size: 22px;
+  line-height: 1;
+  padding: 8px 6px;
+}
+.subtask .drag-handle {
+  padding: 10px 2px 10px 6px;
+}
+form.subtask-add {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+form.subtask-add .plus {
+  color: var(--accent);
+  font-size: 22px;
+  line-height: 1;
+  width: 20px;
+  text-align: center;
+}
+.field form.subtask-add input {
+  flex: 1;
+  border: none;
+  background: none;
+  padding: 10px 0;
+}
+
 .field-row {
   display: flex;
   align-items: flex-end;

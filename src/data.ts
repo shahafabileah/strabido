@@ -12,9 +12,10 @@ import {
   limit,
 } from 'firebase/firestore';
 import { db } from './firebase';
-import type { Recurrence, Task, TodoList } from './types';
+import type { Recurrence, Subtask, Task, TodoList } from './types';
 import { freshKeys, keyAtEdge, planMove, sortOrdered } from './logic/order';
 import { nextDueDate, todayISO } from './logic/dates';
+import { resetSubtasks } from './logic/subtasks';
 
 // ---------------------------------------------------------------------------
 // Writes apply to the local cache immediately (the UI updates at once), but the
@@ -132,7 +133,7 @@ export function addTask(listId: string, title: string, createdBy: string, active
   );
 }
 
-export type TaskPatch = Partial<Pick<Task, 'title' | 'notes' | 'dueDate' | 'recurrence' | 'seriesId'>>;
+export type TaskPatch = Partial<Pick<Task, 'title' | 'notes' | 'dueDate' | 'recurrence' | 'seriesId' | 'subtasks'>>;
 
 export function updateTask(listId: string, taskId: string, patch: TaskPatch) {
   fire(updateDoc(taskDoc(listId, taskId), { ...patch, updatedAt: now() }));
@@ -166,6 +167,11 @@ export function setDueDate(listId: string, task: Task, due: string | null) {
   updateTask(listId, task.id, patch);
 }
 
+/** Writes the whole subtask array (last write wins if two people edit at once). */
+export function setSubtasks(listId: string, taskId: string, subtasks: Subtask[]) {
+  updateTask(listId, taskId, { subtasks });
+}
+
 export function deleteTask(listId: string, taskId: string) {
   const batch = writeBatch(db);
   batch.delete(taskDoc(listId, taskId));
@@ -187,7 +193,8 @@ export function moveTask(listId: string, sortedActive: Task[], from: number, to:
 
 /**
  * Check off a task. For a repeating task, this also creates the next occurrence in
- * the same spot in the list, and remembers its id so undo can remove it cleanly.
+ * the same spot in the list (with its subtasks unchecked), and remembers its id so
+ * undo can remove it cleanly.
  */
 export function completeTask(listId: string, task: Task) {
   const t = now();
@@ -210,6 +217,7 @@ export function completeTask(listId: string, task: Task) {
       recurrence: task.recurrence,
       seriesId: task.seriesId ?? task.id,
       nextTaskId: null,
+      subtasks: resetSubtasks(task.subtasks ?? []),
     } satisfies Omit<Task, 'id'>);
   }
 

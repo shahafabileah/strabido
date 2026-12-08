@@ -1,6 +1,7 @@
 import { useState } from 'preact/hooks';
 import type { Task } from '../types';
 import { describeRecurrence, dueStatus, formatDue, formatShortDate } from '../logic/dates';
+import { subtaskProgress } from '../logic/subtasks';
 
 interface Props {
   task: Task;
@@ -26,6 +27,8 @@ export function TaskRow({ task, today, draggable, onToggle, onOpen }: Props) {
   };
 
   const meta: preact.JSX.Element[] = [];
+  const progress = subtaskProgress(task.subtasks);
+  if (progress) meta.push(<span key="subtasks">{progress}</span>);
   if (task.completed && task.completedAt) {
     meta.push(<span key="done">Completed {formatShortDate(task.completedAt.toDate())}</span>);
   }

@@ -21,6 +21,13 @@ export interface TodoList {
   createdAt: Timestamp;
 }
 
+/** A checklist line inside a task. Shown in array order. */
+export interface Subtask {
+  id: string;
+  text: string;
+  done: boolean;
+}
+
 export interface Task {
   id: string;
   title: string;
@@ -38,6 +45,8 @@ export interface Task {
   seriesId: string | null;
   /** When a repeating task is checked off, the id of the instance it spawned. */
   nextTaskId: string | null;
+  /** Missing on tasks that never had any. */
+  subtasks?: Subtask[];
   /** Original Microsoft To Do id, for imported tasks (makes re-imports idempotent). */
   importedFrom?: string;
 }

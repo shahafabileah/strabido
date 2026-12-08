@@ -3,6 +3,7 @@ import type { RecurrenceFreq, Task } from '../types';
 import { deleteTask, setDueDate, setRecurrence, updateTask } from '../data';
 import { formatDateTime } from '../logic/dates';
 import { Sheet } from './Sheet';
+import { Subtasks } from './Subtasks';
 
 export function TaskDetail({ listId, task, onClose }: { listId: string; task: Task; onClose: () => void }) {
   const [title, setTitle] = useState(task.title);
@@ -67,6 +68,8 @@ export function TaskDetail({ listId, task, onClose }: { listId: string; task: Ta
           onKeyDown={(e) => e.key === 'Enter' && (e.currentTarget as HTMLInputElement).blur()}
         />
       </label>
+
+      <Subtasks key={task.id} listId={listId} taskId={task.id} subtasks={task.subtasks ?? []} />
 
       <label class="field">
         <span>Notes</span>

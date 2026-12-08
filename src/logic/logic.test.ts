@@ -1,6 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { addMonths, dueStatus, formatDue, nextDueDate } from './dates';
 import { keyAtEdge, planMove, sortOrdered, freshKeys } from './order';
+import {
+  addSubtask,
+  editSubtask,
+  moveSubtask,
+  removeSubtask,
+  resetSubtasks,
+  subtaskProgress,
+  toggleSubtask,
+} from './subtasks';
 
 describe('recurrence', () => {
   it('monthly keeps the anchor day across short months', () => {
@@ -82,5 +91,43 @@ describe('ordering', () => {
   it('ties break by id deterministically', () => {
     const a = sortOrdered([{ id: 'b', sortKey: 'a0' }, { id: 'a', sortKey: 'a0' }]);
     expect(a.map((x) => x.id)).toEqual(['a', 'b']);
+  });
+});
+
+describe('subtasks', () => {
+  const mk = (...texts: string[]) => texts.map((text, i) => ({ id: `s${i}`, text, done: false }));
+  const ids = (list: { id: string }[]) => list.map((s) => s.id);
+
+  it('adds at the bottom, trimmed, and ignores blank text', () => {
+    const list = mk('a');
+    expect(addSubtask(list, 'x', '  b ')).toEqual([...list, { id: 'x', text: 'b', done: false }]);
+    expect(addSubtask(list, 'x', '   ')).toBe(list);
+  });
+  it('edits text, keeping the old text when cleared or unchanged', () => {
+    const list = mk('a', 'b');
+    expect(editSubtask(list, 's1', ' c ')[1].text).toBe('c');
+    expect(editSubtask(list, 's1', '  ')).toBe(list);
+    expect(editSubtask(list, 's1', 'b')).toBe(list);
+    expect(editSubtask(list, 'nope', 'z')).toBe(list);
+  });
+  it('toggles and removes', () => {
+    const list = mk('a', 'b');
+    expect(toggleSubtask(list, 's0')[0].done).toBe(true);
+    expect(toggleSubtask(toggleSubtask(list, 's0'), 's0')[0].done).toBe(false);
+    expect(ids(removeSubtask(list, 's0'))).toEqual(['s1']);
+  });
+  it('moves up and down', () => {
+    const list = mk('a', 'b', 'c', 'd');
+    expect(ids(moveSubtask(list, 3, 0))).toEqual(['s3', 's0', 's1', 's2']);
+    expect(ids(moveSubtask(list, 0, 2))).toEqual(['s1', 's2', 's0', 's3']);
+    expect(ids(moveSubtask(list, 1, 99))).toEqual(['s0', 's2', 's3', 's1']);
+    expect(moveSubtask(list, 1, 1)).toBe(list);
+  });
+  it('resets for the next occurrence and reports progress', () => {
+    const list = toggleSubtask(mk('a', 'b', 'c'), 's1');
+    expect(subtaskProgress(list)).toBe('1 of 3');
+    expect(resetSubtasks(list).every((s) => !s.done)).toBe(true);
+    expect(subtaskProgress([])).toBeNull();
+    expect(subtaskProgress(undefined)).toBeNull();
   });
 });
