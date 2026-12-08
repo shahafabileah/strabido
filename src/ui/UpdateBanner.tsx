@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import { registerSW } from 'virtual:pwa-register';
 
-let updateSW: ((reload?: boolean) => Promise<void>) | null = null;
+let registered = false;
 
 /**
  * The app always starts from the cached copy (instant, works offline). New versions
@@ -12,8 +12,9 @@ export function UpdateBanner() {
   const [needRefresh, setNeedRefresh] = useState(false);
 
   useEffect(() => {
-    if (updateSW) return;
-    updateSW = registerSW({
+    if (registered) return;
+    registered = true;
+    registerSW({
       onNeedRefresh: () => setNeedRefresh(true),
       onRegisteredSW(_url, registration) {
         if (!registration) return;
@@ -30,7 +31,7 @@ export function UpdateBanner() {
   return (
     <div class="update-banner">
       <span>A new version of Strabido is ready.</span>
-      <button class="primary small" onClick={() => updateSW?.(true)}>
+      <button class="primary small" onClick={applyUpdate}>
         Reload
       </button>
       <button class="small" onClick={() => setNeedRefresh(false)}>
@@ -38,4 +39,19 @@ export function UpdateBanner() {
       </button>
     </div>
   );
+}
+
+/**
+ * Activate the waiting version, then reload into it. We don't rely on the plugin's
+ * reload, which waits for the page's controller to change: a page the worker doesn't
+ * control (first visit, hard refresh) never sees that, so the button did nothing.
+ */
+async function applyUpdate() {
+  const reload = () => location.reload();
+  const waiting = (await navigator.serviceWorker.getRegistration().catch(() => undefined))?.waiting;
+  if (!waiting) return reload();
+  waiting.addEventListener('statechange', () => waiting.state === 'activated' && reload());
+  waiting.postMessage({ type: 'SKIP_WAITING' });
+  // Never leave the button dead: if the new version doesn't take over, reload anyway.
+  setTimeout(reload, 3000);
 }

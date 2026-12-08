@@ -18,6 +18,16 @@ function readRoute(): string | null {
 }
 
 export function App() {
+  // Outside the sign-in gate so it works signed out, and isn't remounted on sign-in.
+  return (
+    <>
+      <Root />
+      <UpdateBanner />
+    </>
+  );
+}
+
+function Root() {
   const { user, ready, refresh } = useAuthUser();
 
   if (!ready) return <div class="splash" />;
@@ -119,7 +129,6 @@ function Main({ uid, email }: { uid: string; email: string }) {
           Couldn't save a change: {error}
         </div>
       )}
-      <UpdateBanner />
     </div>
   );
 }
