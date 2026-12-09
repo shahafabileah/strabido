@@ -29,6 +29,20 @@ describe('graphLocalDate', () => {
     );
   });
 
+  it('rounds to the nearest local midnight (daylight saving, other zones)', () => {
+    const utc = (dateTime: string) => ({ dateTime, timeZone: 'UTC' });
+    // Rentals: monthly tasks due Jan 1, set up in summer (Pacific Daylight midnight).
+    expect(graphLocalDate(utc('2027-01-01T07:00:00.0000000'), LA)).toBe('2027-01-01');
+    // Pacific Standard midnight, and a date set from the East Coast.
+    expect(graphLocalDate(utc('2027-01-01T08:00:00.0000000'), LA)).toBe('2027-01-01');
+    expect(graphLocalDate(utc('2027-01-01T05:00:00.0000000'), LA)).toBe('2027-01-01');
+    // Summer date set in winter (PST midnight = 1 AM PDT).
+    expect(graphLocalDate(utc('2027-07-01T08:00:00.0000000'), LA)).toBe('2027-07-01');
+    // Berlin, standard and summer midnight, read in winter.
+    expect(graphLocalDate(utc('2026-12-31T23:00:00.0000000'), 'Europe/Berlin')).toBe('2027-01-01');
+    expect(graphLocalDate(utc('2026-12-31T22:00:00.0000000'), 'Europe/Berlin')).toBe('2027-01-01');
+  });
+
   it('takes the date part when the time is already in a named zone', () => {
     expect(graphLocalDate({ dateTime: '2026-12-10T00:00:00.0000000', timeZone: 'Pacific Standard Time' }, LA)).toBe(
       '2026-12-10',

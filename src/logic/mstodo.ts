@@ -62,24 +62,28 @@ export function graphInstant(dt: GraphDateTime): Date {
 }
 
 /**
- * The calendar date a To Do date means, as "YYYY-MM-DD". To Do due dates come in two
- * encodings, both in UTC:
- * - Midnight in your time zone, written when you set a date in the app. Midnight
- *   Dec 10 in California is "2026-12-10T08:00:00"; in Berlin, "2026-12-09T23:00:00".
- *   These have to be read back in your zone.
- * - Midnight UTC ("2026-12-10T00:00:00"), on the next occurrence To Do creates when
- *   you check off a repeating task. Read in California, that would be Dec 9, so a
- *   time of exactly midnight is taken as a plain date.
- * The two rules only overlap when your midnight is midnight UTC, where they agree.
+ * The calendar date a To Do due date means, as "YYYY-MM-DD". To Do due dates have no
+ * time of day, but they arrive as a UTC time that is midnight *somewhere*, and which
+ * midnight varies even within one list:
+ * - Your midnight now: Jan 1 in California (winter) is "2027-01-01T08:00:00".
+ * - Your midnight in the other half of the year: a monthly task set up in summer
+ *   keeps Pacific Daylight midnight, "2027-01-01T07:00:00", which is 11 PM Dec 31 in
+ *   winter. Likewise for tasks created while you were in another time zone.
+ * - Midnight UTC, "2027-01-01T00:00:00", on the next occurrence To Do creates when
+ *   you check off a repeating task.
+ * So: midnight UTC is taken as a plain date (in zones far east of UTC it is closer to
+ * the next local midnight), and anything else is rounded to the nearest midnight in
+ * your zone.
  */
 export function graphLocalDate(dt: GraphDateTime, timeZone: string): string {
   if (!isUTC(dt.timeZone) || /T00:00(:00(\.0*)?)?$/.test(dt.dateTime)) return dt.dateTime.slice(0, 10);
+  const nearestMidnight = new Date(graphInstant(dt).getTime() + 12 * 60 * 60 * 1000);
   const parts = new Intl.DateTimeFormat('en-US', {
     timeZone,
     year: 'numeric',
     month: '2-digit',
     day: '2-digit',
-  }).formatToParts(graphInstant(dt));
+  }).formatToParts(nearestMidnight);
   const get = (type: string) => parts.find((p) => p.type === type)!.value;
   return `${get('year')}-${get('month')}-${get('day')}`;
 }
