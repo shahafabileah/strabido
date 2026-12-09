@@ -1,36 +1,35 @@
 import { describe, expect, it } from 'vitest';
-import { graphLocalDate, importOrder, mapRecurrence, mapTask, noteText, type GraphTask } from './mstodo';
+import { graphDueDate, importOrder, mapRecurrence, mapTask, noteText, type GraphTask } from './mstodo';
 
-const LA = 'America/Los_Angeles';
 const now = new Date('2026-12-08T20:00:00Z');
 let n = 0;
-const opts = { timeZone: LA, newId: () => `s${++n}`, now };
+const opts = { newId: () => `s${++n}`, now };
 
-describe('graphLocalDate', () => {
-  it('reads UTC due dates as midnight in your zone', () => {
-    // Midnight Dec 10 in California, as To Do sends it.
-    expect(graphLocalDate({ dateTime: '2026-12-10T08:00:00.0000000', timeZone: 'UTC' }, LA)).toBe('2026-12-10');
-    // Midnight Dec 10 in Berlin is still Dec 9 in UTC.
-    expect(graphLocalDate({ dateTime: '2026-12-09T23:00:00.0000000', timeZone: 'UTC' }, 'Europe/Berlin')).toBe(
-      '2026-12-10',
-    );
+describe('graphDueDate', () => {
+  const utc = (dateTime: string) => ({ dateTime, timeZone: 'UTC' });
+
+  it('reads the dates in your To Do data as To Do shows them', () => {
+    // Set in the app (midnight Pacific): Tree bonds, Thu Dec 10; monthly rent, Jan 1.
+    expect(graphDueDate(utc('2026-12-10T08:00:00.0000000'))).toBe('2026-12-10');
+    expect(graphDueDate(utc('2027-01-01T08:00:00.0000000'))).toBe('2027-01-01');
+    // Moved forward by To Do's repeat (midnight at UTC+13): rent shown Jan 1,
+    // "Work out" checked off Dec 8 and shown as due Tomorrow.
+    expect(graphDueDate(utc('2026-12-31T11:00:00.0000000'))).toBe('2027-01-01');
+    expect(graphDueDate(utc('2026-12-08T11:00:00.0000000'))).toBe('2026-12-09');
   });
 
-  it('reads midnight UTC as a plain date (next occurrences of repeating tasks)', () => {
-    // Checked off "Work out" on Dec 8 in California; To Do's next one is due Dec 9.
-    expect(graphLocalDate({ dateTime: '2026-12-09T00:00:00.0000000', timeZone: 'UTC' }, LA)).toBe('2026-12-09');
-    expect(graphLocalDate({ dateTime: '2026-12-09T00:00:00', timeZone: 'UTC' }, 'Europe/Berlin')).toBe('2026-12-09');
-    expect(graphLocalDate({ dateTime: '2026-12-09T00:00:00.0000000', timeZone: 'UTC' }, 'Asia/Tokyo')).toBe(
-      '2026-12-09',
-    );
-    // Local midnight still converts, on either side of UTC.
-    expect(graphLocalDate({ dateTime: '2026-12-09T15:00:00.0000000', timeZone: 'UTC' }, 'Asia/Tokyo')).toBe(
-      '2026-12-10',
-    );
+  it('works for midnight in any zone from UTC-10 to UTC+13', () => {
+    expect(graphDueDate(utc('2027-01-01T10:00:00'))).toBe('2027-01-01'); // Hawaii
+    expect(graphDueDate(utc('2027-07-01T07:00:00'))).toBe('2027-07-01'); // Pacific Daylight
+    expect(graphDueDate(utc('2027-01-01T05:00:00'))).toBe('2027-01-01'); // New York
+    expect(graphDueDate(utc('2027-01-01T00:00:00'))).toBe('2027-01-01'); // UTC
+    expect(graphDueDate(utc('2026-12-31T23:00:00'))).toBe('2027-01-01'); // Berlin
+    expect(graphDueDate(utc('2026-12-31T15:00:00'))).toBe('2027-01-01'); // Tokyo
+    expect(graphDueDate(utc('2026-12-31T11:00:00'))).toBe('2027-01-01'); // Auckland, summer
   });
 
   it('takes the date part when the time is already in a named zone', () => {
-    expect(graphLocalDate({ dateTime: '2026-12-10T00:00:00.0000000', timeZone: 'Pacific Standard Time' }, LA)).toBe(
+    expect(graphDueDate({ dateTime: '2026-12-10T00:00:00.0000000', timeZone: 'Pacific Standard Time' })).toBe(
       '2026-12-10',
     );
   });

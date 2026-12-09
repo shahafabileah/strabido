@@ -90,7 +90,9 @@ Things to know:
   run it again to pick up tasks added in To Do since, or add `--completed` later. Changes
   to tasks already imported are *not* picked up. To start over, delete the list in
   Strabido and run the import again.
-- **Due dates** are read in your computer's time zone. Spot-check a few in the preview.
+- **Due dates:** To Do sends each due date as midnight in *some* time zone (yours when you
+  set it, UTC+13 when a repeating task moves forward). The script decodes all of these to
+  the date To Do shows. `--raw` prints exactly what To Do sent, if a date looks wrong.
 - **Dry runs** only read To Do. They don't sign in to Strabido, so they show the whole
   list even if part of it was imported before.
 - **API key restriction:** the Firebase API key only accepts requests from the app's
