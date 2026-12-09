@@ -8,6 +8,7 @@
 // Reads from Microsoft Graph with an access token you copy from Graph Explorer, and
 // writes to Firestore signed in as you (email + password), so the normal security
 // rules apply. Safe to re-run: tasks already imported into the list are skipped.
+// A dry run only reads To Do; it doesn't sign in to Strabido.
 // See "Importing from Microsoft To Do" in the README.
 
 import { parseArgs } from 'node:util';
@@ -15,6 +16,7 @@ import { createInterface } from 'node:readline/promises';
 import { Writable } from 'node:stream';
 import { initializeApp } from 'firebase/app';
 import { getAuth, signInWithEmailAndPassword } from 'firebase/auth';
+import { FetchProvider } from '@firebase/auth/internal';
 import {
   Timestamp,
   collection,
@@ -22,6 +24,7 @@ import {
   getDocs,
   getFirestore,
   query,
+  type Firestore,
   terminate,
   where,
   writeBatch,
@@ -45,6 +48,7 @@ const GRAPH = 'https://graph.microsoft.com/v1.0';
 const APP_URL = 'https://strabido.web.app';
 const BATCH_SIZE = 400; // Firestore allows 500 writes per batch
 const PREVIEW = 25;
+const PAGE_SIZE = 100;
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
@@ -55,7 +59,7 @@ const USAGE = `Usage:
 Options:
   --list <name>     To Do list to import (name, not case-sensitive)
   --completed       also import completed tasks (default: open tasks only)
-  --dry-run         show what would be imported; write nothing
+  --dry-run         show what would be imported; write nothing (no Strabido sign-in)
   --email <email>   your Strabido sign-in email (or set STRABIDO_EMAIL)
 
 Secrets are asked for, or read from MS_GRAPH_TOKEN and STRABIDO_PASSWORD.`;
@@ -110,37 +114,93 @@ async function graphGet(token: string, url: string): Promise<any> {
 }
 
 /** Follows @odata.nextLink until every page is read. */
-async function graphGetAll<T>(token: string, path: string): Promise<T[]> {
+async function graphGetAll<T>(token: string, path: string, onPage?: (total: number) => void): Promise<T[]> {
   const out: T[] = [];
   let url: string | undefined = path;
   while (url) {
     const page: { value: T[]; '@odata.nextLink'?: string } = await graphGet(token, url);
     out.push(...page.value);
+    onPage?.(out.length);
     url = page['@odata.nextLink'];
   }
   return out;
 }
 
-async function fetchTasks(token: string, listId: string): Promise<{ tasks: GraphTask[]; expanded: boolean }> {
+/** One status line, rewritten in place on a terminal. */
+function progress(text: string) {
+  if (process.stdout.isTTY) process.stdout.write(`\r\x1b[K${text}`);
+}
+function progressDone(text: string) {
+  if (process.stdout.isTTY) process.stdout.write('\r\x1b[K');
+  console.log(text);
+}
+
+/**
+ * Reads a list's tasks. The To Do API doesn't document which query options it takes,
+ * so this asks for all the helpful ones (skip completed tasks, big pages, steps
+ * included) and drops whichever it rejects, keeping the skip-completed filter longest:
+ * it's the big saver on lists with years of completed tasks.
+ */
+async function fetchTasks(
+  token: string,
+  listId: string,
+  includeCompleted: boolean,
+): Promise<{ tasks: GraphTask[]; expanded: boolean }> {
   const base = `/me/todo/lists/${encodeURIComponent(listId)}/tasks`;
-  try {
-    return { tasks: await graphGetAll<GraphTask>(token, `${base}?$expand=checklistItems`), expanded: true };
-  } catch (e) {
-    if (!(e instanceof GraphError && e.status === 400)) throw e;
-    // $expand isn't documented for this endpoint; fall back to one call per task.
-    return { tasks: await graphGetAll<GraphTask>(token, base), expanded: false };
+  const opts = { top: true, filter: !includeCompleted, expand: true };
+  for (;;) {
+    const params = [
+      opts.filter && `$filter=${encodeURIComponent("status ne 'completed'")}`,
+      opts.top && `$top=${PAGE_SIZE}`,
+      opts.expand && '$expand=checklistItems',
+    ].filter(Boolean);
+    try {
+      const tasks = await graphGetAll<GraphTask>(token, `${base}?${params.join('&')}`, (n) =>
+        progress(`  read ${plural(n, includeCompleted ? 'task' : 'open task')}…`),
+      );
+      return { tasks, expanded: opts.expand };
+    } catch (e) {
+      if (!(e instanceof GraphError && e.status === 400)) throw e;
+      const drop = (['expand', 'top', 'filter'] as const).find((k) => opts[k]);
+      if (!drop) throw e;
+      opts[drop] = false;
+    }
   }
 }
 
 async function fetchChecklists(token: string, listId: string, tasks: GraphTask[]) {
   const queue = [...tasks];
+  let done = 0;
   const worker = async () => {
     for (let t = queue.shift(); t; t = queue.shift()) {
       const path = `/me/todo/lists/${encodeURIComponent(listId)}/tasks/${encodeURIComponent(t.id)}/checklistItems`;
       t.checklistItems = await graphGetAll<GraphChecklistItem>(token, path);
+      progress(`  read steps for ${done++ + 1} of ${plural(tasks.length, 'task')}…`);
     }
   };
   await Promise.all(Array.from({ length: 4 }, worker));
+}
+
+// ----- Strabido ----------------------------------------------------------------------
+
+// The Firebase API key only accepts requests from the app's website (an HTTP-referrer
+// restriction set in Google Cloud). Browsers send that automatically; here we have
+// to, or sign-in fails with "permission-denied-on-the-service". Firebase Auth keeps
+// its own reference to fetch, so it has to be handed this one explicitly.
+FetchProvider.initialize(
+  (input, init) => {
+    const headers = new Headers(init?.headers);
+    headers.set('Referer', `${APP_URL}/`);
+    return fetch(input, { ...init, headers });
+  },
+  Headers,
+  Response,
+);
+
+/** Same format as Firestore's auto ids. */
+function newId(): string {
+  const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
+  return Array.from(crypto.getRandomValues(new Uint8Array(20)), (b) => chars[b % chars.length]).join('');
 }
 
 // ----- Output ----------------------------------------------------------------------
@@ -197,56 +257,62 @@ async function main() {
   const todoList = matches[0];
 
   // 2. Read its tasks.
+  const dryRun = args['dry-run'];
   console.log(`Reading "${todoList.displayName}" from Microsoft To Do…`);
-  const { tasks: allTasks, expanded } = await fetchTasks(token, todoList.id);
-  const wantedTasks = allTasks.filter((t) => args.completed || !isCompleted(t));
+  const { tasks: fetched, expanded } = await fetchTasks(token, todoList.id, args.completed);
+  progressDone(`  read ${plural(fetched.length, args.completed ? 'task' : 'open task')}.`);
+  const wantedTasks = fetched.filter((t) => args.completed || !isCompleted(t));
 
-  // 3. Sign in to Strabido and find a previous import of this list, if any.
-  const email = (
-    args.email ||
-    process.env.STRABIDO_EMAIL ||
-    (await ask('Strabido email: '))
-  ).toLowerCase();
-  const password = process.env.STRABIDO_PASSWORD || (await ask('Strabido password: ', true));
-  const app = initializeApp(firebaseConfig);
-  const db = getFirestore(app);
-  const { user } = await signInWithEmailAndPassword(getAuth(app), email, password);
-  if (!user.emailVerified) throw new Error('Confirm your email in the Strabido app first, then try again.');
-
-  const listsSnap = await getDocs(query(collection(db, 'lists'), where('memberEmails', 'array-contains', email)));
-  const existingList = listsSnap.docs
-    .map((d) => ({ id: d.id, ...d.data() }) as TodoList)
-    .find((l) => l.importedFrom === todoList.id);
-
+  // 3. Sign in to Strabido and find a previous import of this list, if any. A dry
+  //    run skips this, so it previews the whole list.
+  let db: Firestore | null = null;
+  let email = '';
+  let existingList: TodoList | undefined;
   let existingTasks: Task[] = [];
-  if (existingList) {
-    const snap = await getDocs(collection(db, 'lists', existingList.id, 'tasks'));
-    existingTasks = snap.docs.map((d) => ({ id: d.id, ...d.data() }) as Task);
+  if (!dryRun) {
+    email = (args.email || process.env.STRABIDO_EMAIL || (await ask('Strabido email: '))).toLowerCase();
+    const password = process.env.STRABIDO_PASSWORD || (await ask('Strabido password: ', true));
+    const app = initializeApp(firebaseConfig);
+    db = getFirestore(app);
+    const { user } = await signInWithEmailAndPassword(getAuth(app), email, password);
+    if (!user.emailVerified) throw new Error('Confirm your email in the Strabido app first, then try again.');
+
+    const listsSnap = await getDocs(query(collection(db, 'lists'), where('memberEmails', 'array-contains', email)));
+    existingList = listsSnap.docs
+      .map((d) => ({ id: d.id, ...d.data() }) as TodoList)
+      .find((l) => l.importedFrom === todoList.id);
+    if (existingList) {
+      const snap = await getDocs(collection(db, 'lists', existingList.id, 'tasks'));
+      existingTasks = snap.docs.map((d) => ({ id: d.id, ...d.data() }) as Task);
+    }
   }
   const alreadyImported = new Set(existingTasks.map((t) => t.importedFrom).filter(Boolean));
   const toImport = wantedTasks.filter((t) => !alreadyImported.has(t.id));
 
-  if (!expanded) await fetchChecklists(token, todoList.id, toImport);
+  if (!expanded && toImport.length) {
+    await fetchChecklists(token, todoList.id, toImport);
+    progressDone(`  read steps for ${plural(toImport.length, 'task')}.`);
+  }
 
   // 4. Map and report.
   const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-  const newId = () => doc(collection(db, '_ids')).id;
   const mapped = importOrder(toImport.map((t) => mapTask(t, { timeZone, newId })));
   const open = mapped.filter((t) => !t.completed);
   const done = mapped.filter((t) => t.completed);
-  const skippedCompleted = args.completed ? 0 : allTasks.filter(isCompleted).length;
   const skippedExisting = wantedTasks.length - toImport.length;
 
-  console.log(`\nTo Do list:     "${todoList.displayName}" (${plural(allTasks.length, 'task')})`);
+  console.log(`\nTo Do list:     "${todoList.displayName}"`);
   console.log(
-    existingList
-      ? `Strabido list:  "${existingList.name}" (imported before; ${plural(existingTasks.length, 'task')} there now)`
-      : `Strabido list:  new list "${todoList.displayName}", owned by ${email}`,
+    dryRun
+      ? `Strabido list:  not checked in a dry run (a re-run skips tasks imported before)`
+      : existingList
+        ? `Strabido list:  "${existingList.name}" (imported before; ${plural(existingTasks.length, 'task')} there now)`
+        : `Strabido list:  new list "${todoList.displayName}", owned by ${email}`,
   );
   console.log(`Due dates read in time zone ${timeZone}.`);
   printSection('Open tasks to add', open);
   printSection('Completed tasks to add', done);
-  if (skippedCompleted) console.log(`\nSkipping ${plural(skippedCompleted, 'completed task')} (add --completed to include them).`);
+  if (!args.completed) console.log('\nCompleted tasks are left out (add --completed to include them).');
   if (skippedExisting) console.log(`Skipping ${plural(skippedExisting, 'task')} already imported into this list.`);
 
   const warned = mapped.filter((t) => t.warnings.length);
@@ -263,11 +329,11 @@ async function main() {
 
   if (!mapped.length) {
     console.log('\nNothing to import.');
-    return terminate(db);
+    return db && terminate(db);
   }
-  if (args['dry-run']) {
+  if (dryRun || !db) {
     console.log('\nDry run: nothing was written. Run again without --dry-run to import.');
-    return terminate(db);
+    return;
   }
 
   // 5. Write. The list must exist before its tasks: the task rules look it up.
@@ -331,6 +397,12 @@ main().then(
     const code = (e as { code?: string })?.code ?? '';
     if (code.includes('invalid-credential') || code.includes('wrong-password')) {
       console.error('\nStrabido email or password is incorrect.');
+    } else if (code.includes('permission-denied-on-the-service')) {
+      console.error(
+        `\nFirebase refused the API key. It only accepts requests from allowed websites, and this ` +
+          `script says it's ${APP_URL}. If that site was removed from the key's allowed list ` +
+          `(Google Cloud console → APIs & Services → Credentials), add it back.`,
+      );
     } else {
       console.error(`\n${e instanceof Error ? e.message : String(e)}`);
     }

@@ -65,8 +65,8 @@ so the normal security rules apply. No admin key is needed.
 2. Get a Microsoft access token: open [Graph Explorer](https://developer.microsoft.com/graph/graph-explorer),
    sign in with your Microsoft account, consent to `Tasks.Read` (Modify permissions tab),
    then copy the token from the "Access token" tab. It's good for about an hour.
-3. Run it. It asks for the token and your Strabido email and password (or set
-   `MS_GRAPH_TOKEN`, `STRABIDO_EMAIL`, `STRABIDO_PASSWORD`):
+3. Run it. It asks for the token, and (except on a dry run) your Strabido email and
+   password. Or set `MS_GRAPH_TOKEN`, `STRABIDO_EMAIL`, `STRABIDO_PASSWORD`:
    ```
    npm run import:mstodo                                         # show your To Do lists
    npm run import:mstodo -- --list "Groceries" --dry-run         # preview; writes nothing
@@ -91,6 +91,12 @@ Things to know:
   to tasks already imported are *not* picked up. To start over, delete the list in
   Strabido and run the import again.
 - **Due dates** are read in your computer's time zone. Spot-check a few in the preview.
+- **Dry runs** only read To Do. They don't sign in to Strabido, so they show the whole
+  list even if part of it was imported before.
+- **API key restriction:** the Firebase API key only accepts requests from the app's
+  website, so the script sends `Referer: https://strabido.web.app/` on sign-in, as the
+  browser would. If that site is ever removed from the key's allowed websites, sign-in
+  fails with "permission-denied-on-the-service".
 
 ## Local development (optional)
 ```
