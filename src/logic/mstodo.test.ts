@@ -16,6 +16,19 @@ describe('graphLocalDate', () => {
     );
   });
 
+  it('reads midnight UTC as a plain date (next occurrences of repeating tasks)', () => {
+    // Checked off "Work out" on Dec 8 in California; To Do's next one is due Dec 9.
+    expect(graphLocalDate({ dateTime: '2026-12-09T00:00:00.0000000', timeZone: 'UTC' }, LA)).toBe('2026-12-09');
+    expect(graphLocalDate({ dateTime: '2026-12-09T00:00:00', timeZone: 'UTC' }, 'Europe/Berlin')).toBe('2026-12-09');
+    expect(graphLocalDate({ dateTime: '2026-12-09T00:00:00.0000000', timeZone: 'UTC' }, 'Asia/Tokyo')).toBe(
+      '2026-12-09',
+    );
+    // Local midnight still converts, on either side of UTC.
+    expect(graphLocalDate({ dateTime: '2026-12-09T15:00:00.0000000', timeZone: 'UTC' }, 'Asia/Tokyo')).toBe(
+      '2026-12-10',
+    );
+  });
+
   it('takes the date part when the time is already in a named zone', () => {
     expect(graphLocalDate({ dateTime: '2026-12-10T00:00:00.0000000', timeZone: 'Pacific Standard Time' }, LA)).toBe(
       '2026-12-10',

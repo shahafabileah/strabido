@@ -62,13 +62,18 @@ export function graphInstant(dt: GraphDateTime): Date {
 }
 
 /**
- * The calendar date a To Do date means, as "YYYY-MM-DD". To Do stores a due date as
- * midnight in your time zone, expressed in UTC (midnight Dec 10 in California is
- * "2026-12-10T08:00:00" UTC; in Berlin it's "2026-12-09T23:00:00" UTC), so it has
- * to be read back in your zone, not by taking the date part.
+ * The calendar date a To Do date means, as "YYYY-MM-DD". To Do due dates come in two
+ * encodings, both in UTC:
+ * - Midnight in your time zone, written when you set a date in the app. Midnight
+ *   Dec 10 in California is "2026-12-10T08:00:00"; in Berlin, "2026-12-09T23:00:00".
+ *   These have to be read back in your zone.
+ * - Midnight UTC ("2026-12-10T00:00:00"), on the next occurrence To Do creates when
+ *   you check off a repeating task. Read in California, that would be Dec 9, so a
+ *   time of exactly midnight is taken as a plain date.
+ * The two rules only overlap when your midnight is midnight UTC, where they agree.
  */
 export function graphLocalDate(dt: GraphDateTime, timeZone: string): string {
-  if (!isUTC(dt.timeZone)) return dt.dateTime.slice(0, 10);
+  if (!isUTC(dt.timeZone) || /T00:00(:00(\.0*)?)?$/.test(dt.dateTime)) return dt.dateTime.slice(0, 10);
   const parts = new Intl.DateTimeFormat('en-US', {
     timeZone,
     year: 'numeric',
