@@ -44,7 +44,7 @@ sign-out. Details in `src/snapshot.ts`.
 ### Data model
 ```
 users/{uid}                 { email, listOrder: [listId…] }
-lists/{listId}              { name, ownerEmail, memberEmails[], createdAt }
+lists/{listId}              { name, ownerEmail, memberEmails[], createdAt, importedFrom? }
 lists/{listId}/tasks/{id}   { title, notes, createdAt, createdBy, updatedAt, sortKey,
                               completed, completedAt, dueDate "YYYY-MM-DD", recurrence,
                               seriesId, nextTaskId, subtasks?: [{ id, text, done }],
@@ -55,6 +55,42 @@ lists/{listId}/tasks/{id}   { title, notes, createdAt, createdBy, updatedAt, sor
 Public sign-up is off. Add people in the Firebase console → Authentication → Users → Add user.
 On first sign-in, each person confirms their email once (the app sends the link).
 To share a list, open it → ⋯ → "Shared with" → add their email.
+
+## Importing from Microsoft To Do
+`scripts/import-mstodo.ts` copies one To Do list at a time into Strabido. It runs on your
+computer, reads To Do through Microsoft Graph, and writes to Strabido signed in as you,
+so the normal security rules apply. No admin key is needed.
+
+1. `npm install` (once).
+2. Get a Microsoft access token: open [Graph Explorer](https://developer.microsoft.com/graph/graph-explorer),
+   sign in with your Microsoft account, consent to `Tasks.Read` (Modify permissions tab),
+   then copy the token from the "Access token" tab. It's good for about an hour.
+3. Run it. It asks for the token and your Strabido email and password (or set
+   `MS_GRAPH_TOKEN`, `STRABIDO_EMAIL`, `STRABIDO_PASSWORD`):
+   ```
+   npm run import:mstodo                                         # show your To Do lists
+   npm run import:mstodo -- --list "Groceries" --dry-run         # preview; writes nothing
+   npm run import:mstodo -- --list "Groceries"                   # import open tasks
+   npm run import:mstodo -- --list "Groceries" --completed       # include completed tasks
+   ```
+
+What carries over: title, notes, due date, created date, completed state and time,
+steps (as subtasks, with their checkmarks), and repeats. Mon–Fri becomes "Weekdays".
+Repeats Strabido can't express ("Tue and Thu", "2nd Monday") are imported as the closest
+weekly/monthly/yearly repeat and listed under "Changed on the way in". Stars, reminders,
+attachments and categories are dropped (the preview says how many). Completed tasks
+don't keep their repeat; the open occurrence carries it.
+
+Things to know:
+- **Order:** the To Do API doesn't expose your hand-sorted order, so open tasks come in
+  newest first. Re-drag if the order matters.
+- **New list each time:** the import creates a new list you own. Re-share it in
+  ⋯ → "Shared with" if the To Do list was shared.
+- **Re-running is safe:** tasks already imported into that list are skipped, so you can
+  run it again to pick up tasks added in To Do since, or add `--completed` later. Changes
+  to tasks already imported are *not* picked up. To start over, delete the list in
+  Strabido and run the import again.
+- **Due dates** are read in your computer's time zone. Spot-check a few in the preview.
 
 ## Local development (optional)
 ```

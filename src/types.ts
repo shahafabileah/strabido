@@ -19,6 +19,8 @@ export interface TodoList {
   ownerEmail: string;
   memberEmails: string[];
   createdAt: Timestamp;
+  /** Original Microsoft To Do list id, for imported lists (so re-imports find it). */
+  importedFrom?: string;
 }
 
 /** A checklist line inside a task. Shown in array order. */
