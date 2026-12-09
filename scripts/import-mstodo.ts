@@ -331,11 +331,16 @@ async function main() {
     console.log('\nChanged on the way in:');
     warned.forEach((t) => t.warnings.forEach((w) => console.log(`  ! "${t.title}": ${w}`)));
   }
-  const droppedCounts = new Map<string, number>();
-  mapped.forEach((t) => t.dropped.forEach((d) => droppedCounts.set(d, (droppedCounts.get(d) ?? 0) + 1)));
-  if (droppedCounts.size) {
-    const parts = [...droppedCounts].map(([what, n]) => `${what} on ${plural(n, 'task')}`);
-    console.log(`\nNot carried over (Strabido has no equivalent): ${parts.join(', ')}.`);
+  // Name the tasks, so you can re-create a reminder or star by hand if it matters.
+  const droppedBy = new Map<string, ImportedTask[]>();
+  mapped.forEach((t) => t.dropped.forEach((d) => droppedBy.set(d, [...(droppedBy.get(d) ?? []), t])));
+  if (droppedBy.size) {
+    console.log('\nNot carried over (Strabido has no equivalent):');
+    for (const [what, tasks] of droppedBy) {
+      console.log(`  ${what}, on ${plural(tasks.length, 'task')}:`);
+      tasks.slice(0, 10).forEach((t) => console.log(`    ${t.completed ? '☑' : '☐'} ${t.title}`));
+      if (tasks.length > 10) console.log(`    … and ${tasks.length - 10} more`);
+    }
   }
 
   if (!mapped.length) {
