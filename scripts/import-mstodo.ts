@@ -308,8 +308,7 @@ async function main() {
   }
 
   // 4. Map and report.
-  const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-  const mapped = importOrder(toImport.map((t) => mapTask(t, { timeZone, newId })));
+  const mapped = importOrder(toImport.map((t) => mapTask(t, { newId })));
   const open = mapped.filter((t) => !t.completed);
   const done = mapped.filter((t) => t.completed);
   const skippedExisting = wantedTasks.length - toImport.length;
@@ -322,7 +321,6 @@ async function main() {
         ? `Strabido list:  "${existingList.name}" (imported before; ${plural(existingTasks.length, 'task')} there now)`
         : `Strabido list:  new list "${todoList.displayName}", owned by ${email}`,
   );
-  console.log(`Due dates read in time zone ${timeZone}.`);
   printSection('Open tasks to add', open);
   printSection('Completed tasks to add', done);
   if (!args.completed) console.log('\nCompleted tasks are left out (add --completed to include them).');

@@ -62,30 +62,22 @@ export function graphInstant(dt: GraphDateTime): Date {
 }
 
 /**
- * The calendar date a To Do due date means, as "YYYY-MM-DD". To Do due dates have no
- * time of day, but they arrive as a UTC time that is midnight *somewhere*, and which
- * midnight varies even within one list:
- * - Your midnight now: Jan 1 in California (winter) is "2027-01-01T08:00:00".
- * - Your midnight in the other half of the year: a monthly task set up in summer
- *   keeps Pacific Daylight midnight, "2027-01-01T07:00:00", which is 11 PM Dec 31 in
- *   winter. Likewise for tasks created while you were in another time zone.
- * - Midnight UTC, "2027-01-01T00:00:00", on the next occurrence To Do creates when
- *   you check off a repeating task.
- * So: midnight UTC is taken as a plain date (in zones far east of UTC it is closer to
- * the next local midnight), and anything else is rounded to the nearest midnight in
- * your zone.
+ * The calendar date a To Do due date means, as "YYYY-MM-DD".
+ *
+ * To Do due dates have no time of day. Graph sends each one as midnight of that date
+ * in *some* time zone, written in UTC, and which zone varies even within one list:
+ * - Midnight Pacific, when you set the date in the app: Dec 10 → "2026-12-10T08:00".
+ * - Midnight at UTC+13, when To Do moves a repeating task to its next date:
+ *   Jan 1 → "2026-12-31T11:00", Dec 9 → "2026-12-08T11:00".
+ * - Midnight in Europe or Asia, for dates set there: Jan 1 in Berlin → "2026-12-31T23:00".
+ *
+ * Midnight of date D in any zone from UTC-10 to UTC+13 falls between 11:00 UTC the day
+ * before and 10:00 UTC on D. Adding 13 hours moves that whole window into D in UTC,
+ * so the date comes out right whichever zone wrote it, without needing yours.
  */
-export function graphLocalDate(dt: GraphDateTime, timeZone: string): string {
-  if (!isUTC(dt.timeZone) || /T00:00(:00(\.0*)?)?$/.test(dt.dateTime)) return dt.dateTime.slice(0, 10);
-  const nearestMidnight = new Date(graphInstant(dt).getTime() + 12 * 60 * 60 * 1000);
-  const parts = new Intl.DateTimeFormat('en-US', {
-    timeZone,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).formatToParts(nearestMidnight);
-  const get = (type: string) => parts.find((p) => p.type === type)!.value;
-  return `${get('year')}-${get('month')}-${get('day')}`;
+export function graphDueDate(dt: GraphDateTime): string {
+  if (!isUTC(dt.timeZone)) return dt.dateTime.slice(0, 10);
+  return new Date(graphInstant(dt).getTime() + 13 * 60 * 60 * 1000).toISOString().slice(0, 10);
 }
 
 // ----- Notes -------------------------------------------------------------------------
@@ -193,8 +185,6 @@ export interface ImportedTask {
 }
 
 export interface MapOptions {
-  /** IANA zone the due dates are read in, e.g. "America/Los_Angeles". */
-  timeZone: string;
   /** Id generator for subtasks. */
   newId: () => string;
   /** For tests. */
@@ -209,7 +199,7 @@ export function mapTask(t: GraphTask, opts: MapOptions): ImportedTask {
   const warnings: string[] = [];
   const dropped: string[] = [];
 
-  let dueDate = t.dueDateTime?.dateTime ? graphLocalDate(t.dueDateTime, opts.timeZone) : null;
+  let dueDate = t.dueDateTime?.dateTime ? graphDueDate(t.dueDateTime) : null;
 
   // Completed occurrences don't repeat in Strabido: the open occurrence carries the
   // series. Keeping it here would spawn a duplicate if you un-check and re-check it.
