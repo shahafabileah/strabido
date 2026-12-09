@@ -4,10 +4,11 @@
   "description": "Strabido: a fast, offline-friendly shared to-do app",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build",
+    "build": "tsc --noEmit && tsc --noEmit -p scripts && vite build",
     "preview": "vite preview",
     "test": "vitest run",
-    "test:rules": "RULES_TESTS=1 npx --yes firebase-tools@15 emulators:exec --only firestore --project demo-strabido \"npx vitest run\""
+    "test:rules": "RULES_TESTS=1 npx --yes firebase-tools@15 emulators:exec --only firestore --project demo-strabido \"npx vitest run\"",
+    "import:mstodo": "tsx scripts/import-mstodo.ts"
   },
   "license": "UNLICENSED",
   "dependencies": {
@@ -19,7 +20,9 @@
   "devDependencies": {
     "@firebase/rules-unit-testing": "^6.0.0",
     "@preact/preset-vite": "^2.10.6",
+    "@types/node": "^26.6.11",
     "@types/sortablejs": "^1.15.9",
+    "tsx": "^4.23.15",
     "typescript": "^7.0.2",
     "vite": "^8.4.1",
     "vite-plugin-pwa": "^2.0.0",
