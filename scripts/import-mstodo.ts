@@ -61,6 +61,7 @@ Options:
   --completed       also import completed tasks (default: open tasks only)
   --dry-run         show what would be imported; write nothing (no Strabido sign-in)
   --email <email>   your Strabido sign-in email (or set STRABIDO_EMAIL)
+  --raw             print the date and repeat fields To Do sends for each task, then stop
 
 Secrets are asked for, or read from MS_GRAPH_TOKEN and STRABIDO_PASSWORD.`;
 
@@ -229,6 +230,7 @@ async function main() {
       list: { type: 'string' },
       completed: { type: 'boolean', default: false },
       'dry-run': { type: 'boolean', default: false },
+      raw: { type: 'boolean', default: false },
       email: { type: 'string' },
       help: { type: 'boolean', short: 'h', default: false },
     },
@@ -262,6 +264,17 @@ async function main() {
   const { tasks: fetched, expanded } = await fetchTasks(token, todoList.id, args.completed);
   progressDone(`  read ${plural(fetched.length, args.completed ? 'task' : 'open task')}.`);
   const wantedTasks = fetched.filter((t) => args.completed || !isCompleted(t));
+
+  if (args.raw) {
+    // For diagnosing date problems: exactly what Graph sent, nothing written.
+    const fields = ['status', 'dueDateTime', 'startDateTime', 'reminderDateTime', 'recurrence', 'createdDateTime', 'lastModifiedDateTime'];
+    for (const t of wantedTasks) {
+      const raw = t as unknown as Record<string, unknown>;
+      console.log(`\n${t.title}`);
+      for (const f of fields) if (raw[f] != null) console.log(`  ${f}: ${JSON.stringify(raw[f])}`);
+    }
+    return;
+  }
 
   // 3. Sign in to Strabido and find a previous import of this list, if any. A dry
   //    run skips this, so it previews the whole list.
