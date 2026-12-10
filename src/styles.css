@@ -436,6 +436,29 @@ ul.tasks {
   color: var(--overdue);
   font-weight: 600;
 }
+.note-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+  color: var(--accent);
+  text-decoration: none;
+}
+.note-link:hover {
+  text-decoration: underline;
+}
+.note-link svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+.note-link .more {
+  color: var(--muted);
+}
 
 .drag-handle {
   flex: none;
@@ -542,6 +565,22 @@ ul.tasks.done .task {
   resize: none;
   min-height: 80px;
   line-height: 1.4;
+}
+/* Read-only notes with clickable links; matches the text box it turns into. */
+.notes-view {
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg);
+  min-height: 80px;
+  font-size: 16px;
+  line-height: 1.4;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  cursor: text;
+}
+.notes-view a {
+  color: var(--accent);
 }
 ul.subtasks {
   list-style: none;
