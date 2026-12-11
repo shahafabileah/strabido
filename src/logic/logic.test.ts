@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { addMonths, dueStatus, formatDue, nextDueDate } from './dates';
+import { findLinks, hasTextBesidesLinks, linkLabel, splitLinks } from './links';
 import { keyAtEdge, planMove, sortOrdered, freshKeys } from './order';
 import {
   addSubtask,
@@ -129,5 +130,39 @@ describe('subtasks', () => {
     expect(resetSubtasks(list).every((s) => !s.done)).toBe(true);
     expect(subtaskProgress([])).toBeNull();
     expect(subtaskProgress(undefined)).toBeNull();
+  });
+});
+
+describe('links in notes', () => {
+  it('finds a bare link', () => {
+    const url = 'https://wsvincent.com/why-is-1m-tokens-the-new-ceiling/?utm_source=tldrnewsletter';
+    expect(splitLinks(url)).toEqual([{ text: url, url }]);
+    expect(hasTextBesidesLinks(url)).toBe(false);
+    expect(hasTextBesidesLinks(`  ${url}\n`)).toBe(false);
+  });
+  it('splits text and links, and joins back to the original', () => {
+    const notes = 'Read this: https://a.com/x and http://b.org.\nThen https://c.io';
+    expect(findLinks(notes)).toEqual(['https://a.com/x', 'http://b.org', 'https://c.io']);
+    expect(splitLinks(notes).map((p) => p.text).join('')).toBe(notes);
+    expect(hasTextBesidesLinks(notes)).toBe(true);
+  });
+  it('leaves trailing punctuation out of the link', () => {
+    expect(findLinks('see https://a.com/x, then https://b.com/y!')).toEqual(['https://a.com/x', 'https://b.com/y']);
+    expect(findLinks('(see https://a.com/x)')).toEqual(['https://a.com/x']);
+    expect(findLinks('"https://a.com/x"')).toEqual(['https://a.com/x']);
+  });
+  it('keeps brackets that belong to the link', () => {
+    expect(findLinks('https://en.wikipedia.org/wiki/Foo_(bar)')).toEqual(['https://en.wikipedia.org/wiki/Foo_(bar)']);
+    expect(findLinks('(https://en.wikipedia.org/wiki/Foo_(bar))')).toEqual(['https://en.wikipedia.org/wiki/Foo_(bar)']);
+  });
+  it('only links http and https', () => {
+    expect(findLinks('javascript:alert(1) ftp://a.com www.a.com mailto:x@y.com')).toEqual([]);
+    expect(findLinks('https://')).toEqual([]);
+    expect(splitLinks('just text')).toEqual([{ text: 'just text' }]);
+    expect(splitLinks('')).toEqual([]);
+  });
+  it('labels a link by its site', () => {
+    expect(linkLabel('https://www.vercel.com/blog/ai')).toBe('vercel.com');
+    expect(linkLabel('http://sub.example.org:8080/a')).toBe('sub.example.org');
   });
 });

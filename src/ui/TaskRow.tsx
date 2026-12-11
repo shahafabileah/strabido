@@ -1,6 +1,7 @@
 import { useState } from 'preact/hooks';
 import type { Task } from '../types';
 import { describeRecurrence, dueStatus, formatDue, formatShortDate } from '../logic/dates';
+import { findLinks, hasTextBesidesLinks, linkLabel } from '../logic/links';
 import { subtaskProgress } from '../logic/subtasks';
 
 interface Props {
@@ -49,7 +50,31 @@ export function TaskRow({ task, today, draggable, onToggle, onOpen }: Props) {
       </span>,
     );
   }
-  if (task.notes) meta.push(<span key="notes" title="Has notes">☰ Note</span>);
+  // A link in the notes opens straight from the row (e.g. an article to read).
+  const links = task.notes ? findLinks(task.notes) : [];
+  if (links.length) {
+    meta.push(
+      <a
+        key="link"
+        class="note-link"
+        href={links[0]}
+        target="_blank"
+        rel="noopener noreferrer"
+        title={links[0]}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1.2 1.2" />
+          <path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1.2-1.2" />
+        </svg>
+        {linkLabel(links[0])}
+        {links.length > 1 && <span class="more"> +{links.length - 1}</span>}
+      </a>,
+    );
+  }
+  if (task.notes && hasTextBesidesLinks(task.notes)) {
+    meta.push(<span key="notes" title="Has notes">☰ Note</span>);
+  }
 
   return (
     <li class={`task${checked ? ' is-done' : ''}`} data-id={task.id}>

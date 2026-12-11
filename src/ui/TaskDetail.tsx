@@ -2,18 +2,24 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import type { RecurrenceFreq, Task } from '../types';
 import { deleteTask, setDueDate, setRecurrence, updateTask } from '../data';
 import { formatDateTime } from '../logic/dates';
+import { splitLinks } from '../logic/links';
 import { Sheet } from './Sheet';
 import { Subtasks } from './Subtasks';
 
 export function TaskDetail({ listId, task, onClose }: { listId: string; task: Task; onClose: () => void }) {
   const [title, setTitle] = useState(task.title);
   const [notes, setNotes] = useState(task.notes ?? '');
+  // Notes show with clickable links until clicked, then switch to the text box.
+  const [editingNotes, setEditingNotes] = useState(false);
+  // Where to put the cursor when the text box opens (the clicked spot, or the end).
+  const notesCaret = useRef<number | null>(null);
   const notesRef = useRef<HTMLTextAreaElement>(null);
 
   // Only reset local fields when a different task is opened, not on every sync.
   useEffect(() => {
     setTitle(task.title);
     setNotes(task.notes ?? '');
+    setEditingNotes(false);
   }, [task.id]);
 
   // Grow the notes box with its content.
@@ -22,7 +28,21 @@ export function TaskDetail({ listId, task, onClose }: { listId: string; task: Ta
     if (!el) return;
     el.style.height = 'auto';
     el.style.height = `${el.scrollHeight + 2}px`;
-  }, [notes]);
+  }, [notes, editingNotes]);
+
+  // Focus the text box once it replaces the read-only view.
+  useEffect(() => {
+    const el = notesRef.current;
+    if (!editingNotes || !el || document.activeElement === el) return;
+    const at = notesCaret.current ?? el.value.length;
+    el.focus();
+    el.setSelectionRange(at, at);
+  }, [editingNotes]);
+
+  const editNotes = (caret: number | null) => {
+    notesCaret.current = caret;
+    setEditingNotes(true);
+  };
 
   const saveText = () => {
     const patch: { title?: string; notes?: string | null } = {};
@@ -71,17 +91,28 @@ export function TaskDetail({ listId, task, onClose }: { listId: string; task: Ta
 
       <Subtasks key={task.id} listId={listId} taskId={task.id} subtasks={task.subtasks ?? []} />
 
-      <label class="field">
-        <span>Notes</span>
-        <textarea
-          ref={notesRef}
-          rows={3}
-          value={notes}
-          placeholder="Add a note"
-          onInput={(e) => setNotes(e.currentTarget.value)}
-          onBlur={saveText}
-        />
-      </label>
+      {editingNotes || !notes.trim() ? (
+        <label class="field">
+          <span>Notes</span>
+          <textarea
+            ref={notesRef}
+            rows={3}
+            value={notes}
+            placeholder="Add a note"
+            onInput={(e) => setNotes(e.currentTarget.value)}
+            onFocus={() => setEditingNotes(true)}
+            onBlur={() => {
+              saveText();
+              setEditingNotes(false);
+            }}
+          />
+        </label>
+      ) : (
+        <div class="field">
+          <span>Notes</span>
+          <NotesView notes={notes} onEdit={editNotes} />
+        </div>
+      )}
 
       <div class="field-row">
         <label class="field grow">
@@ -154,4 +185,65 @@ export function TaskDetail({ listId, task, onClose }: { listId: string; task: Ta
       </button>
     </Sheet>
   );
+}
+
+/** Notes as text with clickable links. Clicking anywhere but a link starts editing. */
+function NotesView({ notes, onEdit }: { notes: string; onEdit: (caret: number | null) => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+
+  const click = (e: MouseEvent) => {
+    const el = ref.current;
+    if (!el || (e.target as Element).closest('a')) return;
+    // Let a drag-to-select finish without jumping into the text box.
+    const sel = getSelection();
+    if (sel && !sel.isCollapsed && el.contains(sel.anchorNode)) return;
+    onEdit(caretOffsetAt(el, e.clientX, e.clientY));
+  };
+
+  const keyDown = (e: KeyboardEvent) => {
+    if (e.key !== 'Enter' || e.target !== ref.current) return;
+    e.preventDefault();
+    onEdit(null);
+  };
+
+  return (
+    <div
+      ref={ref}
+      class="notes-view"
+      tabIndex={0}
+      title="Click to edit"
+      onClick={click}
+      onKeyDown={keyDown}
+    >
+      {splitLinks(notes).map((p, i) =>
+        p.url ? (
+          <a key={i} href={p.url} target="_blank" rel="noopener noreferrer">
+            {p.text}
+          </a>
+        ) : (
+          p.text
+        ),
+      )}
+    </div>
+  );
+}
+
+/** The character offset in `root`'s text under a point, so editing starts where the user clicked. */
+function caretOffsetAt(root: HTMLElement, x: number, y: number): number | null {
+  let node: Node | null = null;
+  let offset = 0;
+  const pos = document.caretPositionFromPoint?.(x, y);
+  const range = pos ? null : document.caretRangeFromPoint?.(x, y);
+  if (pos) {
+    node = pos.offsetNode;
+    offset = pos.offset;
+  } else if (range) {
+    node = range.startContainer;
+    offset = range.startOffset;
+  }
+  if (!node || !root.contains(node)) return null;
+  const before = document.createRange();
+  before.setStart(root, 0);
+  before.setEnd(node, offset);
+  return before.toString().length;
 }
