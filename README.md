@@ -58,6 +58,14 @@ need to send `{ title, completed: false, createdAt, createdBy }`. The app fills 
 other field when it reads the task (`src/logic/tasks.ts`). A task without a `sortKey`
 shows at the top of the list, and the first app that sees it gives it a real key there.
 
+`npm run voice:setup -- --email <voice account> --test` sets up the voice shortcut (on a Mac):
+it signs in once as a separate account that the list is shared with, adds a test task the
+same way the shortcut does, builds the shortcut file (`scripts/voice-shortcut.ts`) and
+opens it in Shortcuts, and prints the saved login (refresh token) to paste into the
+shortcut's first box. The login isn't stored in the file, so the file can be AirDropped to
+a phone (`--no-open` just writes it). To cut the shortcut off, disable that account in the
+Firebase console.
+
 ## Accounts
 Public sign-up is off. Add people in the Firebase console → Authentication → Users → Add user.
 On first sign-in, each person confirms their email once (the app sends the link).

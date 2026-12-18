@@ -8,7 +8,8 @@
     "preview": "vite preview",
     "test": "vitest run",
     "test:rules": "RULES_TESTS=1 npx --yes firebase-tools@15 emulators:exec --only firestore --project demo-strabido \"npx vitest run\"",
-    "import:mstodo": "tsx scripts/import-mstodo.ts"
+    "import:mstodo": "tsx scripts/import-mstodo.ts",
+    "voice:setup": "tsx scripts/voice-setup.ts"
   },
   "license": "UNLICENSED",
   "dependencies": {

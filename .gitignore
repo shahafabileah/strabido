@@ -7,3 +7,4 @@ dev-dist/
 *-service-account*.json
 service-account*.json
 .env*
+.DS_Store
