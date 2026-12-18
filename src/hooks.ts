@@ -4,6 +4,7 @@ import { onSnapshot, query, where, orderBy, limit } from 'firebase/firestore';
 import { auth } from './firebase';
 import { listsCol, tasksCol, userDoc, normEmail } from './data';
 import type { Task, TodoList, UserProfile } from './types';
+import { toTask } from './logic/tasks';
 import {
   bootLists,
   bootProfile,
@@ -92,12 +93,16 @@ export interface ActiveTasksState {
   loaded: boolean;
   /** Local edits not yet confirmed by the server. */
   pending: boolean;
+  /** From Firestore (as opposed to the startup snapshot). */
+  live: boolean;
 }
 
 /** Until live data arrives, start from the startup snapshot if it has this list. */
 function initialTasks(listId: string | null): ActiveTasksState {
   const saved = listId ? bootTasks(listId) : null;
-  return saved ? { tasks: saved, loaded: true, pending: false } : { tasks: [], loaded: false, pending: false };
+  return saved
+    ? { tasks: saved, loaded: true, pending: false, live: false }
+    : { tasks: [], loaded: false, pending: false, live: false };
 }
 
 export function useActiveTasks(listId: string | null): ActiveTasksState {
@@ -110,9 +115,9 @@ export function useActiveTasks(listId: string | null): ActiveTasksState {
       q,
       { includeMetadataChanges: true },
       (s) => {
-        const tasks = s.docs.map((d) => ({ id: d.id, ...d.data() }) as Task);
+        const tasks = s.docs.map((d) => toTask(d.id, d.data()));
         saveTasks(listId, tasks);
-        setState({ tasks, loaded: true, pending: s.metadata.hasPendingWrites });
+        setState({ tasks, loaded: true, pending: s.metadata.hasPendingWrites, live: true });
       },
       (e) => console.error('active tasks', e),
     );
@@ -136,7 +141,7 @@ export function useCompletedTasks(listId: string | null, count: number): { tasks
     return onSnapshot(
       q,
       (s) =>
-        setState({ tasks: s.docs.map((d) => ({ id: d.id, ...d.data() }) as Task), loaded: true, error: null }),
+        setState({ tasks: s.docs.map((d) => toTask(d.id, d.data())), loaded: true, error: null }),
       (e) => {
         console.error('completed tasks', e);
         setState((st) => ({ ...st, loaded: true, error: e.message }));

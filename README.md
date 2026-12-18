@@ -51,6 +51,13 @@ lists/{listId}/tasks/{id}   { title, notes, createdAt, createdBy, updatedAt, sor
                               importedFrom? }
 ```
 
+## Adding tasks from outside the app
+Other tools (e.g. an iPhone Shortcut for adding groceries by voice) can add tasks by writing
+straight to Firestore with the REST API, signed in as a member of the list. They only
+need to send `{ title, completed: false, createdAt, createdBy }`. The app fills in every
+other field when it reads the task (`src/logic/tasks.ts`). A task without a `sortKey`
+shows at the top of the list, and the first app that sees it gives it a real key there.
+
 ## Accounts
 Public sign-up is off. Add people in the Firebase console → Authentication → Users → Add user.
 On first sign-in, each person confirms their email once (the app sends the link).

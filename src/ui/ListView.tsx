@@ -1,7 +1,8 @@
-import { useMemo, useRef, useState } from 'preact/hooks';
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { Task, TodoList } from '../types';
 import { useActiveTasks, useCompletedTasks } from '../hooks';
-import { addTask, completeTask, isUntouched, moveTask, uncompleteTask } from '../data';
+import { addTask, completeTask, isUntouched, moveTask, placeNewTasks, uncompleteTask } from '../data';
+import { isUnplaced } from '../logic/tasks';
 import { sortOrdered } from '../logic/order';
 import { formatDue } from '../logic/dates';
 import { useSortable } from './useSortable';
@@ -31,6 +32,17 @@ export function ListView({ list, email, today, online, onBack }: Props) {
   const sorted = useMemo(() => sortOrdered(active.tasks), [active.tasks]);
 
   useSortable(ulRef, (from, to) => moveTask(list.id, sorted, from, to));
+
+  // Tasks added from outside the app (the voice shortcut) arrive without a place in
+  // the list; give them one. Only from live data, and at most once per task, so a
+  // failed write can't loop.
+  const placeTried = useRef(new Set<string>());
+  useEffect(() => {
+    if (!active.live) return;
+    const todo = active.tasks.filter((t) => isUnplaced(t) && !placeTried.current.has(t.id));
+    if (todo.length === 0) return;
+    placeNewTasks(list.id, active.tasks).forEach((id) => placeTried.current.add(id));
+  }, [list.id, active.live, active.tasks]);
 
   const add = (e: Event) => {
     e.preventDefault();
