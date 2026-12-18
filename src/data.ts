@@ -16,6 +16,7 @@ import type { Recurrence, Subtask, Task, TodoList } from './types';
 import { freshKeys, keyAtEdge, planMove, sortOrdered } from './logic/order';
 import { nextDueDate, todayISO } from './logic/dates';
 import { resetSubtasks } from './logic/subtasks';
+import { planPlacement } from './logic/tasks';
 
 // ---------------------------------------------------------------------------
 // Writes apply to the local cache immediately (the UI updates at once), but the
@@ -131,6 +132,19 @@ export function addTask(listId: string, title: string, createdBy: string, active
       nextTaskId: null,
     } satisfies Omit<Task, 'id'>),
   );
+}
+
+/**
+ * Give tasks added from outside the app (no sortKey yet) a real place at the top of
+ * the list. See src/logic/tasks.ts. Returns the ids it wrote keys for.
+ */
+export function placeNewTasks(listId: string, activeTasks: Task[]): string[] {
+  const plan = planPlacement(activeTasks);
+  if (plan.length === 0) return [];
+  const batch = writeBatch(db);
+  plan.forEach((k) => batch.update(taskDoc(listId, k.id), { sortKey: k.sortKey }));
+  fire(batch.commit());
+  return plan.map((k) => k.id);
 }
 
 export type TaskPatch = Partial<Pick<Task, 'title' | 'notes' | 'dueDate' | 'recurrence' | 'seriesId' | 'subtasks'>>;
