@@ -1,0 +1,35 @@
+{
+  "interactionModel": {
+    "languageModel": {
+      "invocationName": "grocery helper",
+      "intents": [
+        {
+          "name": "AddItemIntent",
+          "slots": [{ "name": "items", "type": "AMAZON.SearchQuery" }],
+          "samples": [
+            "add {items}",
+            "to add {items}",
+            "add {items} to the list",
+            "to add {items} to the list",
+            "add {items} to groceries",
+            "to add {items} to groceries",
+            "add {items} to the grocery list",
+            "to add {items} to the grocery list",
+            "put {items} on the list",
+            "to put {items} on the list",
+            "we need {items}",
+            "that we need {items}",
+            "we're out of {items}",
+            "that we're out of {items}"
+          ]
+        },
+        { "name": "AMAZON.HelpIntent", "samples": [] },
+        { "name": "AMAZON.CancelIntent", "samples": [] },
+        { "name": "AMAZON.StopIntent", "samples": [] },
+        { "name": "AMAZON.NavigateHomeIntent", "samples": [] },
+        { "name": "AMAZON.FallbackIntent", "samples": [] }
+      ],
+      "types": []
+    }
+  }
+}

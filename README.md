@@ -66,6 +66,27 @@ shortcut's first box. The login isn't stored in the file, so the file can be Air
 a phone (`--no-open` just writes it). To cut the shortcut off, disable that account in the
 Firebase console.
 
+### Alexa
+`alexa/` is an Alexa skill: "Alexa, tell grocery helper to add milk and eggs." The code runs as an
+AWS Lambda function (Amazon stopped offering free Alexa-hosted skills for new skills in
+December 2026); at a household's volume it stays inside Lambda's always-free allowance.
+The skill stays in development mode, so it works on the Echos signed in to the developer's
+Amazon account without publishing. It uses the same voice account as the shortcut.
+
+1. At https://developer.amazon.com/alexa/console/ask (signed in with the Amazon account the
+   Echos use), create a skill: Custom model, "Provision your own", start from scratch.
+2. Build → Interaction Model → JSON Editor: paste `alexa/interaction-model.json`, save, build.
+   Its invocation name is "grocery helper". Alexa requires at least two words, and plain
+   words work best: it heard "Strabido" as "Strawberry Dew".
+3. In AWS (region US East, N. Virginia), create a Lambda *Event* function on the newest
+   Node.js. Replace its `index.mjs` with `alexa/lambda/index.mjs`, fill in the four values at
+   the top, and deploy. Set the timeout to 8 seconds. Add an "Alexa Skills Kit" trigger with
+   the skill's ID.
+4. Back in the skill: Build → Endpoint → AWS Lambda ARN → paste the function's ARN, save.
+5. Test: set "Skill testing is enabled in" to Development, then type
+   "tell grocery helper to add test item". Typed requests only work in this test page; the
+   Alexa phone app and Echos need them spoken.
+
 ## Accounts
 Public sign-up is off. Add people in the Firebase console → Authentication → Users → Add user.
 On first sign-in, each person confirms their email once (the app sends the link).
