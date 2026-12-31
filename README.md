@@ -12,7 +12,9 @@ Live at **https://strabido.web.app**
 - Subtasks: a checklist inside a task. Check them off, edit them, drag to reorder.
   The task row shows progress ("2 of 5").
 - Repeating tasks (daily, weekdays, weekly, monthly, yearly, every N). Checking one off
-  creates the next (with its subtasks unchecked); un-checking removes it again.
+  creates the next (with its subtasks unchecked); un-checking removes it again. A device
+  that hasn't caught up yet can't check one off a second time (the security rules refuse
+  it), so a repeating task never ends up with two next occurrences.
 - Completed tasks load only on demand, 50 at a time, so huge histories stay fast.
 - Opens instantly from the local cache and works offline. Edits sync when you're back online.
 - Per-list options: add new tasks at top/bottom, show each task's "added" date.

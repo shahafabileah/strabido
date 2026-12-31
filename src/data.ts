@@ -30,10 +30,10 @@ let errorListener: ErrorListener = (m) => console.error(m);
 export function onWriteError(fn: ErrorListener) {
   errorListener = fn;
 }
-export function fire(p: Promise<unknown>) {
+export function fire(p: Promise<unknown>, explain?: (e: unknown) => string | undefined) {
   p.catch((e: unknown) => {
     console.error(e);
-    errorListener(e instanceof Error ? e.message : String(e));
+    errorListener(explain?.(e) ?? (e instanceof Error ? e.message : String(e)));
   });
 }
 
@@ -241,7 +241,14 @@ export function completeTask(listId: string, task: Task) {
     nextTaskId,
     updatedAt: t,
   });
-  fire(batch.commit());
+  // If this device was showing an out-of-date copy and the task had already been
+  // checked off elsewhere, the security rules refuse this (see firestore.rules), so
+  // no second next occurrence gets created. Say so plainly.
+  fire(batch.commit(), (e) =>
+    nextTaskId && (e as { code?: string }).code === 'permission-denied'
+      ? `"${task.title}" was already checked off on another device, so it wasn't checked off again.`
+      : undefined,
+  );
 }
 
 /** Whether a spawned occurrence is still exactly as it was created. */

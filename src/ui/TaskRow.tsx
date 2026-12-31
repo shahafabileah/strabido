@@ -1,4 +1,4 @@
-import { useState } from 'preact/hooks';
+import { useRef, useState } from 'preact/hooks';
 import type { Task } from '../types';
 import { describeRecurrence, dueStatus, formatDue, formatShortDate } from '../logic/dates';
 import { findLinks, hasTextBesidesLinks, linkLabel } from '../logic/links';
@@ -16,10 +16,15 @@ export function TaskRow({ task, today, draggable, onToggle, onOpen }: Props) {
   // Brief checked state before an active task leaves the list, so the tap feels acknowledged.
   const [checking, setChecking] = useState(false);
   const checked = task.completed || checking;
+  // A quick second tap must not check the same task off twice (for a repeating task
+  // that would create two next occurrences). A ref, since state updates lag a tap.
+  const checkingRef = useRef(false);
 
   const toggle = (e: Event) => {
     e.stopPropagation();
     if (!task.completed) {
+      if (checkingRef.current) return;
+      checkingRef.current = true;
       setChecking(true);
       setTimeout(() => onToggle(task), 180);
     } else {
