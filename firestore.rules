@@ -44,7 +44,20 @@ service cloud.firestore {
         function isMember() {
           return myEmail() in get(/databases/$(database)/documents/lists/$(listId)).data.memberEmails;
         }
-        allow read, write: if signedIn() && isMember();
+        // A device can be showing an out-of-date copy of a task (the startup snapshot,
+        // or Firestore's local cache before the server catches up). Checking off a
+        // repeating task there, when it was already checked off elsewhere, would create
+        // a second "next occurrence". So refuse to check off an already-checked-off task
+        // with a new next occurrence. The write is a batch, so the new occurrence it
+        // would have created is refused along with it.
+        function completesAgain() {
+          return resource.data.get('completed', false) == true
+            && request.resource.data.get('completed', false) == true
+            && request.resource.data.get('nextTaskId', null) != null
+            && request.resource.data.get('nextTaskId', null) != resource.data.get('nextTaskId', null);
+        }
+        allow read, create, delete: if signedIn() && isMember();
+        allow update: if signedIn() && isMember() && !completesAgain();
       }
     }
   }
